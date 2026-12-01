@@ -6,11 +6,11 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { Response } from "express";
-import { PinoLogger } from "nestjs-pino";
+import { Logger } from "nestjs-pino";
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
-  constructor(private readonly logger: PinoLogger) {}
+  constructor(private readonly logger: Logger) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();

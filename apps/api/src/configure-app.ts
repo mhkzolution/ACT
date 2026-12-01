@@ -1,7 +1,7 @@
 import { INestApplication, VersioningType } from "@nestjs/common";
 import { parseEnv } from "./config/env.schema";
 import { AllExceptionsFilter } from "./common/all-exceptions.filter";
-import { PinoLogger } from "nestjs-pino";
+import { Logger } from "nestjs-pino";
 
 export function configureApp(app: INestApplication): void {
   const env = parseEnv(process.env);
@@ -14,15 +14,15 @@ export function configureApp(app: INestApplication): void {
     origin: env.WEB_ORIGIN,
     credentials: false,
   });
-  let logger: PinoLogger | undefined;
+  let logger: Logger | undefined;
   try {
-    logger = app.get(PinoLogger, { strict: false });
+    logger = app.get(Logger, { strict: false });
   } catch {
     logger = undefined;
   }
   app.useGlobalFilters(
     new AllExceptionsFilter(
-      logger ?? ({ error: () => undefined } as unknown as PinoLogger),
+      logger ?? ({ error: () => undefined } as unknown as Logger),
     ),
   );
 }
