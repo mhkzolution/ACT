@@ -40,6 +40,7 @@ describe("GET /api/v1/health", () => {
 
 describe("GET /api/v1/health when the database query fails", () => {
   it("returns the health object with HTTP 503", async () => {
+    const logger = { error: vi.fn() };
     const moduleRef = await Test.createTestingModule({
       controllers: [HealthController],
       providers: [
@@ -47,12 +48,18 @@ describe("GET /api/v1/health when the database query fails", () => {
         {
           provide: PrismaService,
           useValue: {
-            $queryRaw: vi.fn().mockRejectedValue(new Error("db down")),
+            $queryRaw: vi
+              .fn()
+              .mockRejectedValue(
+                new Error(
+                  "postgresql://act:act@localhost:5432/act?schema=public",
+                ),
+              ),
           },
         },
         {
           provide: getLoggerToken(HealthService.name),
-          useValue: { error: vi.fn() },
+          useValue: logger,
         },
       ],
     }).compile();
@@ -75,6 +82,10 @@ describe("GET /api/v1/health when the database query fails", () => {
     expect(response.body.timestamp).toMatch(
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
     );
+    expect(logger.error).toHaveBeenCalled();
+    const serialized = JSON.stringify(logger.error.mock.calls);
+    expect(serialized).not.toContain("postgresql://");
+    expect(serialized).not.toContain("act:act");
     await app.close();
   });
 });
