@@ -1,0 +1,80 @@
+import { Test } from "@nestjs/testing";
+import { NestExpressApplication } from "@nestjs/platform-express";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { AppModule } from "../src/app.module";
+import { configureApp } from "../src/configure-app";
+import { HealthController } from "../src/health/health.controller";
+import { HealthService } from "../src/health/health.service";
+import { PrismaService } from "../src/prisma/prisma.service";
+import { getLoggerToken } from "nestjs-pino";
+
+describe("GET /api/v1/health", () => {
+  let app: NestExpressApplication;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("reports database up", async () => {
+    const response = await request(app.getHttpServer()).get("/api/v1/health");
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      status: "ok",
+      database: "up",
+    });
+    expect(response.body.timestamp).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+    );
+  });
+});
+
+describe("GET /api/v1/health when the database query fails", () => {
+  it("returns the health object with HTTP 503", async () => {
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+      providers: [
+        HealthService,
+        {
+          provide: PrismaService,
+          useValue: {
+            $queryRaw: vi.fn().mockRejectedValue(new Error("db down")),
+          },
+        },
+        {
+          provide: getLoggerToken(HealthService.name),
+          useValue: { error: vi.fn() },
+        },
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    const response = await request(app.getHttpServer()).get("/api/v1/health");
+
+    expect(response.status).toBe(503);
+    expect(Object.keys(response.body).sort()).toEqual([
+      "database",
+      "status",
+      "timestamp",
+    ]);
+    expect(response.body).toMatchObject({
+      status: "error",
+      database: "down",
+    });
+    expect(response.body.timestamp).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+    );
+    await app.close();
+  });
+});
