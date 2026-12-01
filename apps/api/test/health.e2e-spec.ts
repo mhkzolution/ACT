@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { Test } from "@nestjs/testing";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import request from "supertest";
@@ -82,10 +83,16 @@ describe("GET /api/v1/health when the database query fails", () => {
     expect(response.body.timestamp).toMatch(
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
     );
-    expect(logger.error).toHaveBeenCalled();
-    const serialized = JSON.stringify(logger.error.mock.calls);
-    expect(serialized).not.toContain("postgresql://");
-    expect(serialized).not.toContain("act:act");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { name: "Error" } },
+      "database health check failed",
+    );
+    const recorded = inspect(logger.error.mock.calls, {
+      depth: 8,
+      getters: true,
+    });
+    expect(recorded).not.toContain("postgresql://");
+    expect(recorded).not.toContain("act:act");
     await app.close();
   });
 });
