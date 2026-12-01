@@ -6,3 +6,103 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum UserStatus {
+  active
+  inactive
+
+  @@map("user_status")
+}
+
+enum PermissionEffect {
+  manage
+  view
+  deny
+
+  @@map("permission_effect")
+}
+
+model Role {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique
+  name            String
+  users           User[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(uuid()) @db.Uuid
+  key             String           @unique
+  resource        String
+  action          String
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String           @map("role_id") @db.Uuid
+  permissionId String           @map("permission_id") @db.Uuid
+  effect       PermissionEffect
+  role         Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission       @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+// SQL-only constraints in 20261201160000_phase_1b1_permission_foundation.
+// Prisma cannot represent them. A later schema diff must not drop them:
+// - users_email_normalized: CHECK (email = lower(email))
+// - users_version_positive: CHECK (version >= 1)
+// - refresh_tokens_user_id_active_idx: INDEX (user_id) WHERE revoked_at IS NULL
+model User {
+  id            String               @id @default(uuid()) @db.Uuid
+  email         String
+  passwordHash  String               @map("password_hash")
+  roleId        String               @map("role_id") @db.Uuid
+  status        UserStatus
+  version       Int                  @default(1)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  role          Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  refreshTokens RefreshToken[]
+  auditEvents   SecurityAuditEvent[]
+
+  @@unique([email])
+  @@index([roleId])
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  tokenHash    String        @unique @map("token_hash")
+  expiresAt    DateTime      @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?       @unique @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  replacedBy   RefreshToken? @relation("RefreshTokenReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces     RefreshToken? @relation("RefreshTokenReplacement")
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model SecurityAuditEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorUserId  String   @map("actor_user_id") @db.Uuid
+  action       String
+  targetType   String   @map("target_type")
+  targetId     String   @map("target_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor        User     @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([targetId])
+  @@index([actorUserId])
+  @@map("security_audit_events")
+}
