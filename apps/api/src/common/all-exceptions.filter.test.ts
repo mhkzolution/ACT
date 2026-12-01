@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { Controller, Get } from "@nestjs/common";
 import { BadRequestException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -77,15 +78,10 @@ describe("AllExceptionsFilter", () => {
       message: "Internal server error",
     });
     expect(errorSpy).toHaveBeenCalled();
-    const [payload, message] = errorSpy.mock.calls[0];
-    expect(message).toBe("unhandled exception");
-    expect(payload).toEqual(
-      expect.objectContaining({
-        err: expect.any(Error),
-      }),
-    );
-    expect(payload).not.toHaveProperty("DATABASE_URL");
-    expect(payload).not.toHaveProperty("password");
+    const recorded = inspect(errorSpy.mock.calls, { depth: 8, getters: true });
+    expect(recorded).toContain("unhandled exception");
+    expect(recorded).not.toContain("postgresql://");
+    expect(recorded).not.toContain("act:act");
     await app.close();
   });
 });

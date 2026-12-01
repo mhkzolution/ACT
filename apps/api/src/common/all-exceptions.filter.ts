@@ -22,7 +22,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         .json(typeof body === "string" ? { statusCode: status, message: body } : body);
       return;
     }
-    this.logger.error({ err: exception }, "unhandled exception");
+    this.logger.error(
+      {
+        err: {
+          name: exception instanceof Error ? exception.name : "Error",
+        },
+      },
+      "unhandled exception",
+    );
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       message: "Internal server error",
