@@ -3,10 +3,12 @@ import { config } from "dotenv";
 import { resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "nestjs-pino";
+import { SwaggerModule } from "@nestjs/swagger";
 import pino from "pino";
 import { AppModule } from "./app.module";
 import { configureApp } from "./configure-app";
 import { parseEnv } from "./config/env.schema";
+import { buildOpenApiConfig } from "./openapi-config";
 
 config({ path: resolve(process.cwd(), "../../.env") });
 
@@ -21,6 +23,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
   configureApp(app);
+  const document = SwaggerModule.createDocument(app, buildOpenApiConfig());
+  SwaggerModule.setup("api/docs", app, document);
   await app.listen(env.API_PORT);
 }
 

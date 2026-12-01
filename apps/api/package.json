@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "prisma generate && vitest run",
-    "openapi:export": "tsx src/openapi.ts"
+    "openapi:export": "nest build && node dist/openapi.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
