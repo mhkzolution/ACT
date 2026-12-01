@@ -5,6 +5,7 @@ import { formatBangkokDateTime } from "@act/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { publicApiBaseUrl } from "@/config/public-env";
 
 export function HealthStatus() {
   const query = useQuery({
@@ -13,7 +14,7 @@ export function HealthStatus() {
     retryDelay: 0,
     queryFn: () =>
       getHealth({
-        baseUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001",
+        baseUrl: publicApiBaseUrl(),
       }),
   });
 

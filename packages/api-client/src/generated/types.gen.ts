@@ -10,6 +10,36 @@ export type HealthResponseDto = {
     timestamp: string;
 };
 
+export type LoginRequestDto = {
+    email: string;
+    password: string;
+};
+
+export type AuthUserDto = {
+    id: string;
+    email: string;
+    role: string;
+    status: 'active' | 'inactive';
+};
+
+export type AuthSessionDto = {
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+    user: AuthUserDto;
+};
+
+export type RefreshRequestDto = {
+    refreshToken: string;
+};
+
+export type CurrentSessionDto = {
+    user: AuthUserDto;
+    permissions: {
+        [key: string]: 'manage' | 'view' | 'deny';
+    };
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -22,3 +52,55 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type LoginData = {
+    body: LoginRequestDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/login';
+};
+
+export type LoginResponses = {
+    200: AuthSessionDto;
+};
+
+export type LoginResponse = LoginResponses[keyof LoginResponses];
+
+export type RefreshSessionData = {
+    body: RefreshRequestDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/refresh';
+};
+
+export type RefreshSessionResponses = {
+    200: AuthSessionDto;
+};
+
+export type RefreshSessionResponse = RefreshSessionResponses[keyof RefreshSessionResponses];
+
+export type LogoutData = {
+    body: RefreshRequestDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type LogoutResponses = {
+    204: void;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type GetSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/session';
+};
+
+export type GetSessionResponses = {
+    200: CurrentSessionDto;
+};
+
+export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];

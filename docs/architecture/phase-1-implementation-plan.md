@@ -1,97 +1,62 @@
 # ACT Phase 1B — Implementation Plan
 
-**Status:** Preparation only. Waiting for implementation approval.  
+**Status:** Phase 1B.1 is committed as `371de9d`. Phase 1B.2B-Core is implemented in the working tree and is not committed. Abuse Protection is not implemented.
 **Date:** 1 December 2026  
-**Sources:** `docs/requirements/permission-matrix.md`, `docs/requirements/requirements-and-architecture.md`, and `docs/architecture/phase-1-technical-design.md`.
+**Sources:** `docs/requirements/permission-matrix.md`, `docs/requirements/requirements-and-architecture.md`, `docs/architecture/phase-1-technical-design.md`, and `docs/architecture/phase-1-authentication-policy.md`.
 
-This plan does not modify application code, Prisma schema, migrations, tests, or Phase 0. It does not change confirmed requirements. `docs/architecture/phase-1-technical-design.md` is unchanged: the decisions below are proposed, not approved.
+The authentication policy is the approval record for login, tokens, hashing, and session behavior. This plan follows that record. `docs/architecture/phase-1-technical-design.md` is not modified. This plan does not modify application code, Prisma schema, migrations, tests, or Phase 0.
 
 ## 1. Decision register
 
-These ten items are proposed technical defaults for V1. They are not confirmed business requirements. Approving one of them does not add a cell to the permission matrix.
+Approving a technical decision does not add a cell to the permission matrix. Status here matches the authentication policy. Unresolved rows have no chosen value.
 
-| ID | Proposal | Status | Notes |
-|----|----------|--------|-------|
-| TD-1 | One user has one role. | Proposed technical decision | Not stated in the requirements. Blocks the `users.role_id` column. |
-| TD-2 | The initial Super Admin is created by a one-time bootstrap command. | Proposed technical decision | Not a confirmed business rule. The command must not log the password or token. |
-| TD-3 | User status is `active` or `inactive`. | Proposed technical decision | Matches the master Active/Inactive pattern. The matrix does not define the user lifecycle. |
-| TD-4 | Password hashing uses Argon2id. | Proposed technical decision | The requirements require a one-way secret check and do not name an algorithm. |
-| TD-5 | The access token is a JWT. | Proposed technical decision | This matches the already confirmed requirement to use a JWT access token. It does not add a new business rule. |
-| TD-6 | The refresh token is opaque and stored only as a hash. | Proposed technical decision | Supports the confirmed rule that logout can revoke a refresh token. |
-| TD-7 | Refresh tokens rotate on every refresh. | Proposed technical decision | Not required by the requirements text. |
-| TD-8 | Logout revokes the refresh token. | Proposed technical decision | This matches the already confirmed logout and revocation rule. It does not add a new business rule. |
-| TD-9 | Permission evaluation reads the current database rows. | Proposed technical decision | Keeps the access token free of a permission list. A role change applies on the next request. |
-| TD-10 | Brute-force protection uses rate limiting and a temporary lockout. | Proposed technical decision | The limit, the window, and the lockout duration are not specified. This plan does not choose them. Lockout is not a new user status. |
+| ID | Decision | Status |
+|----|----------|--------|
+| TD-1 | One user has one role. | Approved |
+| TD-2 | The initial Super Admin is created by a one-time bootstrap command. The command must not log the password or a token. | Approved |
+| TD-3 | User status is `active` or `inactive` only. | Approved |
+| TD-4 | Password hashing uses Argon2id with 19 MiB of memory, 2 iterations, and parallelism 1. | Approved |
+| TD-5 | The access token is a JWT. It carries the user id and token type `access`, not the role or the permission list. Lifetime is 15 minutes. | Approved |
+| TD-6 | The refresh token is opaque and stored only as a hash. | Approved |
+| TD-7 | Refresh tokens rotate on every successful refresh. Rotation does not extend the 12-hour absolute expiry measured from login. | Approved |
+| TD-8 | Logout revokes only the presented refresh token. | Approved |
+| TD-9 | Permission evaluation reads the current database rows on every protected request. | Approved |
+| TD-10 | Automatic account lockout, or a `locked` user status. | Rejected |
+| DD-1 | Access-token lifetime is 15 minutes. | Approved |
+| DD-2 | Refresh-token absolute lifetime is 12 hours from login. | Approved |
+| DD-3 | Phase 1 returns the refresh token in JSON. There is no cookie. | Approved for Phase 1 |
+| DD-4 | Cookie attributes. | Rejected for Phase 1. Production cookie confirmation stays unresolved. |
+| DD-5 | CORS stays an explicit allowlist with `credentials: false` and no wildcard origin. | Approved |
+| DD-6 | Production domain, certificate, proxy, and VPN. | Unresolved. Open questions 9 and 10. |
+| DD-7 | One IP is limited to 30 login requests in 15 minutes. | Approved number. Implementation is blocked with Abuse Protection. |
+| DD-8 | Per-email control, when implemented, is progressive delay keyed by the normalized email. The delay schedule, HTTP 429 behavior, and counter storage have no approved values. | Mechanism approved. Values unresolved. |
 
-### Deployment-dependent decisions left unresolved
+Phase 1 transport is JSON. Requirements section 5.1 still requires a separate production confirmation of storage and cookie policy when the domain exists. DD-3 does not close that confirmation.
 
-No value is chosen for any of these.
-
-| ID | Decision | Why it stays open |
-|----|----------|-------------------|
-| DD-1 | Access-token lifetime | Not specified. |
-| DD-2 | Refresh-token lifetime | Not specified. |
-| DD-3 | Refresh token in a cookie or in JSON | Requirements section 5.1 defers storage until the production domain architecture exists. |
-| DD-4 | Cookie attributes | Depends on DD-3 and the production domain. |
-| DD-5 | CORS `credentials` | Phase 0 sets `credentials: false`. A credentialed cookie would conflict with that setting. |
-| DD-6 | Production domain and VPN | Open questions 9 and 10. |
-
-Phase 1B.2 cannot set `expiresIn` or a cookie until DD-1, DD-2, and DD-3 are decided. The plan does not fill those gaps.
+Password complexity, password reset, and security-audit retention stay unresolved. This plan does not choose them.
 
 ## 2. Implementation tasks
 
-Tasks assume the proposed decisions they name have been approved. They do not assume values for DD-1 through DD-6.
-
 ### Phase 1B.1 — Database and permission foundation
 
-**Files affected**
+**Status:** Complete in commit `371de9d`. The migration `20261201160000_phase_1b1_permission_foundation` is not modified. Phase 0 migration `20261201120000_init` is not modified.
 
-- `apps/api/prisma/schema.prisma`
-- `apps/api/prisma/migrations/<new>/migration.sql`
-- `apps/api/src/permissions/permission-evaluator.ts`
-- `apps/api/src/permissions/permission-evaluator.test.ts`
-- `apps/api/src/permissions/permissions.module.ts`
+The completed work stores one role per user, `active` or `inactive` status, the confirmed permission seed, refresh-token hashes, and security audit rows. It does not implement login.
 
-**Database changes**
+### Phase 1B.2B-Core — Authentication
 
-- Add `roles`, `permissions`, `role_permissions`, `users`, `refresh_tokens`, and `security_audit_events` as specified in the Phase 1A design.
-- Seed the four roles: `SUPER_ADMIN`, `ADMIN`, `CS`, `DOC`.
-- Seed only the keys and effects in the Phase 1A permission table.
-- `users.role_id` is included only if TD-1 is approved.
-- `users.status` is limited to `active` and `inactive` only if TD-3 is approved.
-- Do not edit migration `20261201120000_init`.
+**Status:** Implemented in the working tree and not committed. Abuse Protection is not part of this slice.
 
-**API changes**
+The bootstrap command is `pnpm --filter @act/api bootstrap:super-admin`. It reads `ACT_BOOTSTRAP_EMAIL` and `ACT_BOOTSTRAP_PASSWORD` from the environment, hashes the password, and refuses to create a second Super Admin. It prints neither the password nor the hash.
 
-- None.
+Endpoints:
 
-**Security requirements**
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/auth/session` requires the access token, checks that the user is active, and returns permissions loaded from the current database rows. It does not authorize business modules.
 
-- Seed `destination_history.export` as `deny` for all four roles.
-- Do not insert a row for a **ยังไม่ระบุ** cell.
-- Do not create `master_data.manage`, `cutoff.manage`, or a Contact key.
-- Password hashes and token hashes are the only secret columns. The migration does not insert a password.
-
-**Unit tests**
-
-- Super Admin direct `manage` on `booking.update` stays `manage` when DOC's row is `deny`.
-- Super Admin direct `deny` on `destination_history.export` stays `deny`.
-- A missing key returns no effect and does not write a row.
-- `cutoff.create` does not satisfy `cutoff.update` or `cutoff.delete`.
-- `manage` on `booking.view` satisfies a view check and does not satisfy `booking.update`.
-
-**Integration tests**
-
-- After migrate and seed, the permission table matches the audit in section 3.
-- No Booking or Spare Space route exists.
-
-**Acceptance criteria**
-
-- The seed matches section 3 of this plan and section 3.1 of the technical design.
-- CS and DOC have no `users.manage` row.
-- Open question 13 is still unrepresented.
-
-### Phase 1B.2 — Authentication
+No migration was added. Deactivation is `AuthService.deactivateUser` and has no user-management route. The web client keeps tokens in `apps/web/src/features/auth/session-memory.ts`. Production `NODE_ENV` requires an `https` `WEB_ORIGIN` and a `JWT_SECRET` that is not a placeholder.
 
 **Files affected**
 
@@ -100,58 +65,85 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 - `apps/api/src/auth/auth.service.ts`
 - `apps/api/src/auth/jwt.ts`
 - `apps/api/src/auth/password-hasher.ts`
-- `apps/api/src/config/env.schema.ts` only for variables whose values are already decided
+- `apps/api/src/auth/bootstrap-super-admin.ts` and a package script
+- `apps/api/src/auth/access-token.guard.ts` for JWT validation and the active-user check
 - `apps/api/src/app.module.ts`
 - `apps/api/test/auth.e2e-spec.ts`
-- `packages/api-client/openapi.json` and generated client, through the existing OpenAPI command
+- `packages/api-client/openapi.json` and the generated client, through the existing OpenAPI command
 
 **Database changes**
 
 - Writes and reads `users.password_hash` and `refresh_tokens`.
-- No new permission rows.
+- Uses the existing `expires_at` for the 12-hour absolute expiry. No new migration.
+- No new permission rows and no throttle table.
 
 **API changes**
 
 - `POST /api/v1/auth/login`
 - `POST /api/v1/auth/refresh`
 - `POST /api/v1/auth/logout`
-- Contracts follow section 3.6 of the technical design.
-- The refresh field stays in JSON only if DD-3 later selects JSON. If DD-3 selects a cookie, the JSON field is omitted and cookie attributes come from DD-4. This task does not choose.
+- JSON bodies carry the access token and the refresh token. The response sets no cookie.
+- `expiresIn` is `900`.
+- Logout returns `204`.
 
 **Security requirements**
 
-- TD-4: hash passwords with Argon2id. Never store or log the password.
-- TD-5: sign and verify a JWT access token. The token carries the user id and token type, not the permission list.
-- TD-6: store only a hash of the opaque refresh token.
-- TD-7: refresh revokes the presented token and stores a new hash before responding.
-- TD-8: logout revokes the presented refresh token and returns `204`.
+- Hash passwords with the approved Argon2id parameters. Never store or log the password.
+- Sign and verify the JWT. Reject a missing or `inactive` user on login, refresh, and every protected request.
+- Store only the refresh-token hash. A successful refresh claims the row while `revoked_at` is null and inserts the successor in the same transaction, with the original `expires_at`.
+- If the presented hash is already revoked, the same transaction revokes every active refresh token for that user and issues nothing.
+- Logout revokes only the presented refresh token.
+- A new login does not revoke other sessions.
 - Unknown email, wrong password, and inactive user return the same `401` body.
 - Pino redact paths continue to cover `password`, `token`, `refreshToken`, and `accessToken`.
-- TD-10: add rate limiting and a temporary lockout that is not a user-status value. Do not choose the threshold, window, or duration in code until those numbers are supplied. Until they are supplied, this part of the task is blocked.
+- The client contract is memory-only: no `localStorage` and no other persistent browser storage. A reload requires login again. This slice does not add a login screen.
+- Do not add a password-complexity rule, a lockout, a delay, or an HTTP 429.
+
+**Bootstrap**
+
+- The command creates one Super Admin only when none exists, reads credentials from the environment, and does not log them.
 
 **Unit tests**
 
 - Argon2id verify succeeds and fails without logging the password.
-- Refresh rotation marks the old hash revoked and rejects that hash on the next call.
-- Logout revocation is idempotent.
+- Refresh rotation revokes the presented hash, keeps the original expiry, and rejects that hash on the next call.
+- Reuse revokes every active refresh token for that user and does not issue a pair.
+- Logout revocation is idempotent and does not revoke another session's token.
 
 **Integration tests**
 
 - Login, refresh, and logout through Supertest.
-- A revoked or unknown refresh token does not issue a new pair.
+- An inactive user receives the same authentication failure as a wrong password.
+- A revoked, expired, or unknown refresh token does not issue a new pair.
 - Response and log fixtures contain neither the password nor the raw refresh token.
+- Login does not set a cookie.
 
 **Acceptance criteria**
 
-- The three authentication routes match the approved contract.
-- `expiresIn` is present only after DD-1 provides a lifetime. The plan does not set that number.
-- Brute-force numbers are not hardcoded.
+- The three routes follow the approved policy.
+- `expiresIn` is 900, and refresh expiry is 12 hours from login.
+- No abuse-protection behavior is present.
 
-**Bootstrap, if TD-2 is approved**
+### Phase 1B.2B-Abuse Protection
 
-- Add `apps/api/src/auth/bootstrap-super-admin.ts` and a package script.
-- The command creates one Super Admin only when none exists, reads credentials from the environment, and does not log them.
-- If TD-2 is not approved, this command is not part of the task.
+**Status:** Blocked. Do not start this slice when Core is approved. It waits until the progressive delay schedule, the HTTP 429 policy, and counter storage are approved. This plan does not choose those values.
+
+**Scope, after that approval only**
+
+- Per-email progressive throttling keyed by the normalized email.
+- The approved IP ceiling of 30 login requests in 15 minutes.
+- The approved HTTP 429 behavior.
+- Storage for the counters.
+
+**Rejected inside this slice**
+
+- Automatic account lockout.
+- A `locked` user status.
+- Any delay, status code, or store that was not explicitly approved.
+
+**Database changes**
+
+- None until counter storage is approved. Do not add a migration in advance.
 
 ### Phase 1C — User management
 
@@ -165,8 +157,8 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 **Database changes**
 
 - Updates `users` and writes `security_audit_events`.
-- Deactivation revokes that user's refresh tokens in the same transaction when TD-3 is approved.
-- No permission-seed changes.
+- Deactivation sets `inactive` and revokes that user's active refresh tokens in the same transaction.
+- No permission-seed changes and no new migration for the existing user columns.
 
 **API changes**
 
@@ -184,9 +176,11 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 
 - The guard uses the evaluator from Phase 1D. It does not compare role names in the controller.
 - CS and DOC are not given a `users.manage` row in order to produce a denial.
-- Password input is hashed with Argon2id and omitted from responses and audit rows.
+- Password input is hashed with the approved Argon2id parameters and omitted from responses and audit rows.
+- The code does not invent a password-complexity or reset rule.
 - Role and status updates check `version` and return `409` on a mismatch.
 - Audit and user changes commit or roll back together.
+- One user has one role.
 
 **Unit tests**
 
@@ -195,7 +189,7 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 
 **Integration tests**
 
-- Admin and Super Admin can create a user and assign one role when TD-1 is approved.
+- Admin and Super Admin can create a user and assign one role.
 - A caller without `users.manage` receives `403` and the permission table is unchanged.
 - The response has no password hash.
 
@@ -203,7 +197,6 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 
 - User management is available only through the `users.manage` grant confirmed for Admin and Super Admin.
 - The implementation does not decide CS or DOC user-management rights.
-- Single-role behavior is implemented only after TD-1 is approved.
 
 ### Phase 1D — Authorization
 
@@ -226,7 +219,8 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 
 **Security requirements**
 
-- TD-9: the guard loads effects from the database for the caller's current role.
+- The access-token guard from Core has already rejected a missing or inactive user.
+- The permission guard loads effects from the database for the caller's current role.
 - Super Admin evaluation follows section 3.1 of the technical design: direct cells win, inherited grants fill only an empty Super Admin cell, and another role's `deny` does not cancel a Super Admin grant.
 - A confirmed `deny` on a shipped check returns `403`.
 - A missing row is not written and is not returned as allow or deny.
@@ -256,7 +250,6 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 - `apps/api/test/auth.e2e-spec.ts`
 - `apps/api/test/users.e2e-spec.ts`
 - `apps/api/test/permissions.e2e-spec.ts`
-- `apps/api/src/permissions/permission-evaluator.test.ts`
 - Existing OpenAPI drift check in `.github/workflows/ci.yml` is reused, not edited in this plan.
 
 **Database changes**
@@ -265,12 +258,13 @@ Tasks assume the proposed decisions they name have been approved. They do not as
 
 **API changes**
 
-- None beyond the routes in 1B.2, 1C, and 1D.
+- None beyond the routes in 1B.2B-Core, 1C, and 1D. Abuse Protection adds routes or responses only after its policy is approved.
 
 **Security requirements**
 
 - The suite fails if a log or audit assertion sees a password, access token, or refresh token.
 - The suite fails if a **ยังไม่ระบุ** cell is present as `manage`, `view`, or `deny`.
+- The suite fails if Core contains a lockout, a delay schedule, or an HTTP 429 throttle.
 
 **Unit tests**
 
@@ -325,25 +319,41 @@ Critical checks:
 
 ## 4. Blockers before implementation
 
-Implementation of a task that depends on a proposed decision waits until that decision is approved. These items are still blockers:
+Phase 1B.2B-Core is implemented and awaiting review. It is not committed.
 
-- TD-1 before the single-role column and role-assignment API are treated as final.
-- TD-2 before the bootstrap command is added.
-- TD-3 before active/inactive behavior is implemented.
-- TD-4 before password hashing is implemented.
-- TD-7 before refresh rotation is implemented.
-- TD-10's missing limit, window, and lockout duration. The plan does not invent them.
-- DD-1 and DD-2 before any token lifetime is configured.
-- DD-3, DD-4, and DD-5 before the refresh token is placed in a cookie or CORS credentials change.
-- DD-6 before production network authentication is designed.
+Phase 1B.2B-Abuse Protection is blocked even if Core is later approved:
 
-TD-5, TD-6, TD-8, and TD-9 can be implemented as the technical shape of rules the requirements already state, after this plan is approved. They are still listed as proposed technical decisions so they are not mistaken for new business rules.
+- The progressive delay schedule is not approved.
+- The HTTP 429 policy is not approved.
+- Counter storage is not chosen.
+- The approved ceiling of 30 login requests per IP per 15 minutes stays unimplemented until those three items are approved.
+- Account lockout and a `locked` status stay rejected.
 
-## 5. Files in this preparation step
+These remain unresolved and must not be invented during Core:
+
+- Password complexity and password reset.
+- Security-audit retention.
+- Production domain, certificate, proxy, and VPN, which are open questions 9 and 10.
+- Production cookie confirmation required by requirements section 5.1.
+- CS and DOC user-management rights.
+- DOC Contact, which is open question 13.
+
+## 5. Sequence
+
+1. Phase 1B.1 is already committed.
+2. Phase 1B.2B-Core is implemented in the working tree and is waiting for review. It is not committed.
+3. Phase 1B.2B-Abuse Protection remains blocked until its policy is approved.
+4. Phase 1C user management.
+5. Phase 1D authorization beyond the active-user check.
+6. Phase 1E acceptance, including the existing health suite.
+
+## 6. Files in this alignment
 
 | File | Action |
 |------|--------|
-| `docs/architecture/phase-1-implementation-plan.md` | Created |
-| `docs/architecture/phase-1-technical-design.md` | Not modified. No decision in this plan is approved. |
+| `docs/architecture/phase-1-authentication-policy.md` | Approval record. Not modified by the Core implementation. |
+| `docs/architecture/phase-1-implementation-plan.md` | Records that Core is implemented and Abuse Protection is blocked. |
+| `docs/architecture/phase-1-technical-design.md` | Not modified. |
+| `docs/requirements/permission-matrix.md` | Not modified. |
 
-No application code, Prisma schema, migration, test, or Phase 0 file was modified.
+Phase 0 and both existing migrations were not modified. No new migration was added.

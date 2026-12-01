@@ -3,6 +3,8 @@ packages:
   - "packages/*"
 allowBuilds:
   '@prisma/engines': true
+  '@scarf/scarf': false
+  esbuild: false
   prisma: true
 minimumReleaseAgeExclude:
   - tailwind-merge@3.7.2
