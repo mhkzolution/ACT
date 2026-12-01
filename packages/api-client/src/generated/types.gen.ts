@@ -29,6 +29,26 @@ export type AuthSessionDto = {
     user: AuthUserDto;
 };
 
+export type InvalidRequestDto = {
+    statusCode: 400;
+    message: 'Invalid request';
+};
+
+export type AuthFailureDto = {
+    statusCode: 401;
+    message: 'Invalid email or password';
+};
+
+export type TooManyRequestsDto = {
+    statusCode: 429;
+    message: 'Too many requests';
+};
+
+export type ServiceUnavailableDto = {
+    statusCode: 503;
+    message: 'Service unavailable';
+};
+
 export type RefreshRequestDto = {
     refreshToken: string;
 };
@@ -59,6 +79,27 @@ export type LoginData = {
     query?: never;
     url: '/api/v1/auth/login';
 };
+
+export type LoginErrors = {
+    /**
+     * The request body is invalid, or a trusted proxy supplied a missing, empty, malformed, or all-trusted forwarding chain. The forwarding-chain failure is returned before credential verification.
+     */
+    400: InvalidRequestDto;
+    /**
+     * Unknown email, incorrect password, and inactive user return this same body. The response does not say which of those cases occurred.
+     */
+    401: AuthFailureDto;
+    /**
+     * The client IP has exceeded 30 login requests in the rolling 15-minute window. Retry-After is an integer number of seconds, rounded up with ceiling, and recalculated for each rejected request from the oldest active events that must expire before another request fits. This is not a fixed 15-minute lock. The rejected request does not record an email failure.
+     */
+    429: TooManyRequestsDto;
+    /**
+     * Login is unavailable while Abuse Redis is not READY, including STARTING, RECOVERING, and FAILED, or when a required Redis operation fails. The body does not include a host, credential, or internal error.
+     */
+    503: ServiceUnavailableDto;
+};
+
+export type LoginError = LoginErrors[keyof LoginErrors];
 
 export type LoginResponses = {
     200: AuthSessionDto;

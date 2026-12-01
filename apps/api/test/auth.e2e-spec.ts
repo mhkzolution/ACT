@@ -1,11 +1,15 @@
 import { Test } from "@nestjs/testing";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { decodeJwt, SignJWT } from "jose";
+import Redis from "ioredis";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ACCESS_TOKEN_TTL_SECONDS } from "../src/auth/access-token";
+import { abuseIpKey } from "../src/auth/abuse-redis";
+import { AbuseRedisService } from "../src/auth/abuse-redis.service";
 import { AuthService } from "../src/auth/auth.service";
 import { bootstrapSuperAdmin, readBootstrapCredentials } from "../src/auth/bootstrap-super-admin";
+import { LOGIN_SLEEPER } from "../src/auth/login-sleeper";
 import { hashRefreshToken } from "../src/auth/refresh-token";
 import { hashPassword, verifyPassword } from "../src/auth/password-hasher";
 import { AppModule } from "../src/app.module";
@@ -17,22 +21,39 @@ const REFRESH_TTL_MS = 12 * 60 * 60 * 1000;
 describe("authentication core", () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
+  let redis: Redis;
   const createdEmails: string[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(LOGIN_SLEEPER)
+      .useValue(async () => {})
+      .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
+    expect(app.get(AbuseRedisService).state).toBe("READY");
+    redis = new Redis({
+      host: process.env.REDIS_HOST ?? "127.0.0.1",
+      port: Number(process.env.REDIS_PORT ?? 6379),
+      maxRetriesPerRequest: 1,
+      lazyConnect: true,
+    });
+    await redis.connect();
+  });
+
+  beforeEach(async () => {
+    await redis.del(abuseIpKey("127.0.0.1"));
   });
 
   afterAll(async () => {
     for (const email of createdEmails) {
       await removeUser(prisma, email);
     }
+    await redis.quit();
     await app.close();
   });
 

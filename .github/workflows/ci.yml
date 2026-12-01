@@ -28,6 +28,10 @@ jobs:
       WEB_ORIGIN: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:3001
       JWT_SECRET: test-only-jwt-secret-not-for-production-00
+      ABUSE_HMAC_ACTIVE_KEY_VERSION: "1"
+      ABUSE_HMAC_SECRET_V1: test-only-abuse-hmac-secret-not-for-production
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -40,6 +44,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @act/api exec prisma generate
       - run: pnpm --filter @act/api exec prisma migrate deploy
+      # appendfsync everysec can lose about the last second of writes.
+      - name: Start Redis
+        run: |
+          docker run -d --name act-redis -p 6379:6379 redis:7-alpine \
+            redis-server --appendonly yes --appendfsync everysec \
+            --save 3600 1 --save 300 100 --save 60 10000
+          for _ in $(seq 1 30); do
+            docker exec act-redis redis-cli ping | grep -q PONG && exit 0
+            sleep 1
+          done
+          exit 1
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

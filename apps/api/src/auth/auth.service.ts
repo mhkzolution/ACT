@@ -1,6 +1,6 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import { Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
+import { type AbuseHmacConfig, parseEnv } from "../config/env.schema";
 import { Prisma } from "../generated/prisma/client";
-import { parseEnv } from "../config/env.schema";
 import {
   effectivePermission,
   type PermissionEffect,
@@ -8,10 +8,21 @@ import {
 } from "../permissions/effective-permission";
 import { PrismaService } from "../prisma/prisma.service";
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken, verifyAccessToken } from "./access-token";
+import { abuseEmailHmac, type AbuseHmacMaterial } from "./abuse-hmac";
+import { AbuseRedisService } from "./abuse-redis.service";
+import { progressiveDelayMs } from "./abuse-delay";
 import { hashPassword, verifyPassword } from "./password-hasher";
+import { LOGIN_SLEEPER, type LoginSleeper } from "./login-sleeper";
 import { hashRefreshToken, newRefreshToken, REFRESH_TOKEN_TTL_MS } from "./refresh-token";
 
 export const AUTH_FAILURE_MESSAGE = "Invalid email or password";
+
+export function serviceUnavailable(): ServiceUnavailableException {
+  return new ServiceUnavailableException({
+    statusCode: 503,
+    message: "Service unavailable",
+  });
+}
 
 export type PublicUser = {
   id: string;
@@ -43,14 +54,30 @@ type UserWithRole = {
 @Injectable()
 export class AuthService {
   private readonly secret: string;
+  private readonly hmac: AbuseHmacConfig;
   private dummyHash: Promise<string> | null = null;
 
-  constructor(private readonly prisma: PrismaService) {
-    this.secret = parseEnv(process.env).JWT_SECRET;
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly abuseRedis: AbuseRedisService,
+    @Inject(LOGIN_SLEEPER) private readonly sleep: LoginSleeper,
+  ) {
+    const env = parseEnv(process.env);
+    this.secret = env.JWT_SECRET;
+    this.hmac = env.abuseHmac;
   }
 
   async login(email: string, password: string): Promise<AuthSession> {
     const normalized = email.trim().toLowerCase();
+    const material = abuseEmailHmac(normalized, this.hmac);
+    const admission = await this.abuseRedis.getEmailAdmissionSequence({
+      ...emailCounter(material),
+      nowMs: Date.now(),
+    });
+    if (admission.status !== "admitted") {
+      throw serviceUnavailable();
+    }
+    const delayMs = progressiveDelayMs(admission.sequence);
     const user = await this.prisma.user.findUnique({
       where: { email: normalized },
       include: { role: true },
@@ -59,10 +86,22 @@ export class AuthService {
       ? await verifyPassword(user.passwordHash, password)
       : await this.rejectUnknownPassword(password);
     if (!user || !passwordOk || user.status !== "active") {
+      const recorded = await this.abuseRedis.recordEmailFailure({
+        ...emailCounter(material),
+        nowMs: Date.now(),
+      });
+      if (recorded.status !== "completed") {
+        throw serviceUnavailable();
+      }
+      await this.sleep(delayMs);
       throw new UnauthorizedException({
         statusCode: 401,
         message: AUTH_FAILURE_MESSAGE,
       });
+    }
+    const reset = await this.abuseRedis.resetEmailFailures(emailCounter(material));
+    if (reset.status !== "completed") {
+      throw serviceUnavailable();
     }
     return this.issueSession(user.id, new Date(Date.now() + REFRESH_TOKEN_TTL_MS));
   }
@@ -261,4 +300,14 @@ function publicUser(user: UserWithRole): PublicUser {
 
 function randomDummySecret(): string {
   return hashRefreshToken(`${Date.now()}-${Math.random()}`);
+}
+
+function emailCounter(material: AbuseHmacMaterial): {
+  active: AbuseHmacMaterial["active"];
+  previous?: AbuseHmacMaterial["previous"];
+} {
+  return {
+    active: material.active,
+    ...(material.previous ? { previous: material.previous } : {}),
+  };
 }

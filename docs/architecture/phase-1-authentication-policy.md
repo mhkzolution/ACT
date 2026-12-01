@@ -1,14 +1,14 @@
 # Phase 1B.2A — Authentication and Security Policy
 
-**Status:** Finalized as documentation. This document does not implement authentication and does not authorize Phase 1B.2B.
-**Baseline:** Phase 1B.1 commit `371de9d` on `feat/phase-0-foundation`. That commit, its migration, the permission matrix, and Phase 0 are unchanged.
+**Status:** Authentication Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection Stages 1–5 are implemented in the working tree and are not committed. Stage 6 records the contract and this policy in that same uncommitted tree. This document does not approve a production rollout.
+**Baseline:** Phase 1B.1 commit `371de9d` and Authentication Core commit `76e742267bc6750007c26f4c3b8ef7c9c599fbe8` on `feat/phase-0-foundation`. Those commits, their migrations, the permission matrix, and Phase 0 are unchanged.
 **Sources:** `docs/requirements/requirements-and-architecture.md`, `docs/requirements/permission-matrix.md`, `docs/architecture/phase-1-technical-design.md`, `docs/architecture/phase-1-implementation-plan.md`, and the Phase 0 API configuration.
 
 `docs/architecture/phase-1-technical-design.md` is not edited by this finalization. Where it still says a decision is only proposed, this policy is the later approval record.
 
 | Label | Meaning |
 |-------|---------|
-| Approved | Accepted. Implementation still waits for a separate approval. |
+| Approved | Accepted for the behavior recorded here. A production rollout still needs a separate approval. |
 | Rejected | Not accepted. Do not implement it. |
 | Unresolved | Open. No value is chosen here. |
 
@@ -25,7 +25,7 @@
 
 ### 2.1 Approved
 
-These rows are approved. They are not business-rule changes beyond the requirement each one implements. They do not authorize coding.
+These rows are approved. They are not business-rule changes beyond the requirement each one implements. A production rollout still needs a separate approval.
 
 | ID | Decision |
 |----|----------|
@@ -44,10 +44,16 @@ These rows are approved. They are not business-rule changes beyond the requireme
 | R-4 | CORS uses an explicit allowlist, `credentials: false`, and no wildcard origin. No production origin is invented. |
 | R-6 | Reuse of a revoked refresh token revokes all active refresh tokens for that user. That handling is atomic and issues no new pair. Deactivation revokes all refresh tokens for that user. Every protected request checks that the user is `active`. Concurrent sessions are allowed. |
 | R-8 | Argon2id uses 19 MiB of memory, 2 iterations, and parallelism 1. |
-| R-5 ceiling | One IP is limited to 30 login requests in 15 minutes. This is not an account lock and not a user status. |
-| R-5 mechanism | Later per-email throttling is progressive delay keyed by the normalized email. No delay value is approved. |
-
-The IP ceiling cannot be implemented until the unresolved abuse-protection items in section 2.3 are decided. Approving the ceiling does not approve a delay schedule, an HTTP 429 body, or counter storage.
+| R-5 ceiling | One IP is limited to 30 login requests in a rolling 15 minutes. Request 31 and later returns HTTP 429 with `Retry-After`. This is not an account lock and not a user status. A successful login does not reset the IP counter. |
+| R-5 mechanism | Failed credential attempts for a normalized email use a progressive delay. Sequence 1 waits 0 seconds, 2 waits 1 second, 3 waits 2 seconds, 4 waits 4 seconds, and 5 and above stay at 8 seconds. A successful login resets the active and previous email counters. |
+| AP-1 | Login counters live in shared Redis. IP admission, email admission, email failure recording, and email reset are atomic Lua operations. There is no process-local counter. |
+| AP-2 | Login requires Redis state `READY`. `STARTING`, `RECOVERING`, `FAILED`, an unavailable Redis, a Redis authentication failure, an operation failure, an out-of-memory error, or a script error returns HTTP 503 `{ statusCode: 503, message: "Service unavailable" }`. The body contains no host, credential, or internal error. |
+| AP-3 | Redis recovery states are `STARTING`, `RECOVERING`, `READY`, and `FAILED`. `READY` requires a successful `PING`, `loading` 0, AOF enabled, `aof_last_write_status` ok, and `rdb_last_bgsave_status` ok. Recovery does not flush counters. |
+| AP-4 | Persistence is AOF with `appendfsync everysec`, plus RDB. `appendfsync everysec` can lose about the last second of writes. Counters that are still inside their rolling window are restored. |
+| AP-5 | Email counter keys use HMAC-SHA256 of the normalized email. One active key version and an optional previous key are supported. The HMAC secret is separate from `JWT_SECRET`. Rotation is manual. A successful login deletes both email keys. |
+| AP-6 | Client IP uses `TRUSTED_PROXY_CIDRS`. An untrusted peer uses the TCP address and ignores forwarding headers. A trusted peer walks `X-Forwarded-For` from the right and skips only listed proxies. `X-Real-IP` is never used. `TRUSTED_PROXY_HOPS` remains only for HTTPS. A missing, empty, malformed, or all-trusted chain returns HTTP 400 `{ statusCode: 400, message: "Invalid request" }` before credential verification. |
+| AP-7 | The IP limit response is `{ statusCode: 429, message: "Too many requests" }`. `Retry-After` is the ceiling, in whole seconds, of the time until enough of the oldest active IP events expire for another request to fit. It is recalculated on every rejection. It is not a fixed 15-minute lock. An IP rejection does not record an email failure. |
+| AP-8 | Unknown email, incorrect password, and inactive user return `{ statusCode: 401, message: "Invalid email or password" }`. |
 
 ### 2.2 Rejected
 
@@ -65,9 +71,6 @@ No value is chosen for any row. A number or mechanism that is not in section 2.1
 
 | Item | Why it stays open |
 |------|-------------------|
-| Progressive delay schedule | Per-email throttling has no approved delays. An earlier numeric draft is not part of this policy. |
-| HTTP 429 policy | The response after a throttle or the IP ceiling is not specified. |
-| Counter storage | No database table, cache, or process memory is chosen. |
 | Password complexity, expiry, and administrator or self-service reset | Not specified. No complexity rule is created here. |
 | Security-audit retention | Not specified. Destination history retention is not reused. |
 | Production domain, certificate, proxy, and VPN | Open questions 9 and 10. Requirements section 4.2 is only an initial direction. |
@@ -95,24 +98,44 @@ Logout revokes only the presented refresh token and returns `204` even when it w
 
 Every protected request loads the user, rejects a missing or `inactive` user, and evaluates permissions from current database rows. A role change applies on the next request. Outstanding tokens are not rewritten. More than one active refresh token per user is allowed.
 
-Argon2id uses 19 MiB, 2 iterations, and parallelism 1. There is no locked status and no account lockout.
+Argon2id uses 19 MiB, 2 iterations, and parallelism 1. There is no locked status and no automatic account lockout.
+
+### 3.1 Abuse protection
+
+Login counts every request that has a resolved client IP, including a body that later fails validation. The IP limit is 30 requests in a rolling 15 minutes. The email delay applies only after that admission, and only to a credential failure. The delay is applied outside the database transaction and outside the user-row lock. JWT lifetime, refresh-token lifetime, refresh rotation, logout, deactivation, and permission resolution stay as approved in section 2.1.
+
+Invalid request bodies and an invalid trusted forwarding chain both use HTTP 400 `{ statusCode: 400, message: "Invalid request" }`. The forwarding-chain failure happens before Redis admission and before credential verification.
 
 ## 4. Remaining blockers
 
-Phase 1B.2B is not approved. The implementation plan splits the later work into Core and Abuse Protection. Abuse Protection stays blocked.
+Authentication Core is committed. Abuse Protection Stages 1–5 are implemented and are not committed. Stage 6 is the contract and this policy. Neither state approves a production rollout.
 
 | Blocker | What it stops |
 |---------|----------------|
-| No implementation approval | All authentication code. |
-| Progressive delay schedule, HTTP 429 policy, and counter storage | Phase 1B.2B-Abuse Protection, including the approved 30-request IP ceiling. |
-| Open questions 9 and 10 | Production domain, VPN, proxy, and certificate. They do not block a later local Core slice. |
-| Password complexity and reset | Nothing in Core, provided the code does not invent a complexity rule. |
+| No production rollout approval | Deploying Abuse Protection beyond local development and CI. |
+| Open questions 9 and 10 | Production domain, VPN, proxy, and certificate. They do not block local login. |
+| Password complexity and reset | Nothing in Core or Abuse Protection, provided the code does not invent a complexity rule. |
 | Audit retention | A retention job. It does not block writing an audit row. |
 
 ## 5. Out of scope
 
-- Login, refresh, logout, JWT signing, password hashing code, the bootstrap command, guards, and user APIs.
 - Schema changes, new migrations, and edits to Phase 1B.1 or Phase 0.
 - A production hostname, certificate, reverse proxy, firewall, or VPN.
-- Abuse-protection code and any unapproved throttle value.
+- Password complexity, password reset, and audit retention.
 - Booking, Spare Space, and any other product module.
+- A production rollout of Abuse Protection.
+
+## 6. Deployment configuration
+
+The repository does not choose staging or production values. `.env.example` contains placeholders only.
+
+| Input | Local development | CI | Staging and production |
+|-------|-------------------|----|------------------------|
+| Redis host and port | Compose service `redis` publishes `6379`. API tests use `127.0.0.1` and `6379` when `REDIS_HOST` is unset. Login returns HTTP 503 when Redis is unset or not `READY`. | `REDIS_HOST=127.0.0.1` and `REDIS_PORT=6379`. CI starts `redis:7-alpine` on that port. | Supplied by that environment. This repository does not name the host or port. |
+| Redis TLS | Unset or `false`. | Unset. The CI container is plain TCP. | Production requires `REDIS_TLS=true` whenever Redis is configured. Staging must set the value that matches its network. |
+| Redis ACL username and password | The local Compose Redis has neither. | The CI Redis has neither. | Supplied by that environment. Do not commit them. |
+| Trusted proxy CIDRs | Empty. The TCP peer is the client. | Empty. | The real proxy ranges for that environment. Do not invent them. `TRUSTED_PROXY_HOPS` stays the HTTPS hop count and is not the client-IP allowlist. |
+| Active HMAC key version | `ABUSE_HMAC_ACTIVE_KEY_VERSION=1` in `.env.example`. | `1`. | `1` or `2`, chosen when the key is created. |
+| HMAC secrets | `.env.example` uses the placeholder `replace-with-a-random-abuse-hmac-secret-00`. It is not a production secret. | `test-only-abuse-hmac-secret-not-for-production`. | A secret of at least 32 characters, different from `JWT_SECRET`. Production rejects the test secret and the example placeholder. Set `ABUSE_HMAC_SECRET_V2` only while the previous key must still match counters. Rotation is manual. |
+| AOF and RDB | Compose runs `--appendonly yes --appendfsync everysec` and `--save 3600 1 --save 300 100 --save 60 10000`. | The same server arguments. | The same persistence requirements. `appendfsync everysec` can lose about the last second of writes. |
+| Readiness | Login stays unavailable until recovery reaches `READY`. Recovery does not flush counters. | The same rule. Tests fail if Redis does not become `READY`. | The same rule. A failed operation does not fall back to a process-local counter. |

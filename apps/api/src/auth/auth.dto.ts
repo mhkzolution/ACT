@@ -41,6 +41,38 @@ export class AuthSessionDto {
   user!: AuthUserDto;
 }
 
+export class InvalidRequestDto {
+  @ApiProperty({ enum: [400] })
+  statusCode!: 400;
+
+  @ApiProperty({ enum: ["Invalid request"] })
+  message!: "Invalid request";
+}
+
+export class AuthFailureDto {
+  @ApiProperty({ enum: [401] })
+  statusCode!: 401;
+
+  @ApiProperty({ enum: ["Invalid email or password"] })
+  message!: "Invalid email or password";
+}
+
+export class TooManyRequestsDto {
+  @ApiProperty({ enum: [429] })
+  statusCode!: 429;
+
+  @ApiProperty({ enum: ["Too many requests"] })
+  message!: "Too many requests";
+}
+
+export class ServiceUnavailableDto {
+  @ApiProperty({ enum: [503] })
+  statusCode!: 503;
+
+  @ApiProperty({ enum: ["Service unavailable"] })
+  message!: "Service unavailable";
+}
+
 export class CurrentSessionDto {
   @ApiProperty({ type: AuthUserDto })
   user!: AuthUserDto;

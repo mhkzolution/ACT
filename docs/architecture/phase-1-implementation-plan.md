@@ -1,10 +1,10 @@
 # ACT Phase 1B — Implementation Plan
 
-**Status:** Phase 1B.1 is committed as `371de9d`. Phase 1B.2B-Core is implemented in the working tree and is not committed. Abuse Protection is not implemented.
+**Status:** Phase 1B.1 is committed as `371de9d`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection Stages 1–5 are implemented in the working tree and are not committed. Stage 6 contract and documentation is in progress in that same uncommitted tree. No production rollout is approved.
 **Date:** 1 December 2026  
 **Sources:** `docs/requirements/permission-matrix.md`, `docs/requirements/requirements-and-architecture.md`, `docs/architecture/phase-1-technical-design.md`, and `docs/architecture/phase-1-authentication-policy.md`.
 
-The authentication policy is the approval record for login, tokens, hashing, and session behavior. This plan follows that record. `docs/architecture/phase-1-technical-design.md` is not modified. This plan does not modify application code, Prisma schema, migrations, tests, or Phase 0.
+The authentication policy is the approval record for login, tokens, hashing, session behavior, and Abuse Protection. This plan follows that record. `docs/architecture/phase-1-technical-design.md` is not modified. This alignment updates documentation only. It does not modify application code, Prisma schema, migrations, or Phase 0.
 
 ## 1. Decision register
 
@@ -28,8 +28,8 @@ Approving a technical decision does not add a cell to the permission matrix. Sta
 | DD-4 | Cookie attributes. | Rejected for Phase 1. Production cookie confirmation stays unresolved. |
 | DD-5 | CORS stays an explicit allowlist with `credentials: false` and no wildcard origin. | Approved |
 | DD-6 | Production domain, certificate, proxy, and VPN. | Unresolved. Open questions 9 and 10. |
-| DD-7 | One IP is limited to 30 login requests in 15 minutes. | Approved number. Implementation is blocked with Abuse Protection. |
-| DD-8 | Per-email control, when implemented, is progressive delay keyed by the normalized email. The delay schedule, HTTP 429 behavior, and counter storage have no approved values. | Mechanism approved. Values unresolved. |
+| DD-7 | One IP is limited to 30 login requests in a rolling 15 minutes. The over-limit response is HTTP 429 with a recalculated `Retry-After`. | Approved and implemented in the uncommitted Abuse Protection tree. |
+| DD-8 | Per-email control is a progressive delay of 0, 1, 2, 4, and 8 seconds, capped at 8 seconds, keyed by the normalized email. Counters are shared Redis keys updated by atomic Lua operations. | Approved and implemented in the uncommitted Abuse Protection tree. |
 
 Phase 1 transport is JSON. Requirements section 5.1 still requires a separate production confirmation of storage and cookie policy when the domain exists. DD-3 does not close that confirmation.
 
@@ -45,7 +45,7 @@ The completed work stores one role per user, `active` or `inactive` status, the 
 
 ### Phase 1B.2B-Core — Authentication
 
-**Status:** Implemented in the working tree and not committed. Abuse Protection is not part of this slice.
+**Status:** Committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection is not part of that commit.
 
 The bootstrap command is `pnpm --filter @act/api bootstrap:super-admin`. It reads `ACT_BOOTSTRAP_EMAIL` and `ACT_BOOTSTRAP_PASSWORD` from the environment, hashes the password, and refuses to create a second Super Admin. It prints neither the password nor the hash.
 
@@ -97,7 +97,7 @@ No migration was added. Deactivation is `AuthService.deactivateUser` and has no 
 - Unknown email, wrong password, and inactive user return the same `401` body.
 - Pino redact paths continue to cover `password`, `token`, `refreshToken`, and `accessToken`.
 - The client contract is memory-only: no `localStorage` and no other persistent browser storage. A reload requires login again. This slice does not add a login screen.
-- Do not add a password-complexity rule, a lockout, a delay, or an HTTP 429.
+- Do not add a password-complexity rule or a lockout. The delay and HTTP 429 belong to Abuse Protection, not to this commit.
 
 **Bootstrap**
 
@@ -122,28 +122,30 @@ No migration was added. Deactivation is `AuthService.deactivateUser` and has no 
 
 - The three routes follow the approved policy.
 - `expiresIn` is 900, and refresh expiry is 12 hours from login.
-- No abuse-protection behavior is present.
+- Abuse Protection is a separate uncommitted slice and is not part of the Core commit.
 
 ### Phase 1B.2B-Abuse Protection
 
-**Status:** Blocked. Do not start this slice when Core is approved. It waits until the progressive delay schedule, the HTTP 429 policy, and counter storage are approved. This plan does not choose those values.
+**Status:** Stages 1–5 are implemented in the working tree and are not committed. Stage 6 contract and documentation is in progress in that tree. No production rollout is approved.
 
-**Scope, after that approval only**
+The implemented login order resolves the client IP, requires Redis `READY`, records the IP request, then validates the body, normalizes the email, allocates an email admission, verifies credentials, and either resets the email counters or records the failure and applies the delay. The delay stays outside the user-row lock.
 
-- Per-email progressive throttling keyed by the normalized email.
-- The approved IP ceiling of 30 login requests in 15 minutes.
-- The approved HTTP 429 behavior.
-- Storage for the counters.
+**Completed behavior**
 
-**Rejected inside this slice**
-
-- Automatic account lockout.
-- A `locked` user status.
-- Any delay, status code, or store that was not explicitly approved.
+- 30 login requests per IP per rolling 15 minutes, then HTTP 429 with a ceiling `Retry-After` that is recalculated from the oldest active events.
+- Email delay of 0, 1, 2, 4, and 8 seconds, capped at 8 seconds.
+- Shared Redis counters and atomic Lua operations. No process-local fallback.
+- Fail closed with HTTP 503 while Redis is not `READY` or a required Redis operation fails.
+- Recovery states `STARTING`, `RECOVERING`, `READY`, and `FAILED`.
+- AOF `appendfsync everysec` and RDB. Recovery does not flush counters.
+- Versioned HMAC keys with optional previous-key coverage.
+- Trusted proxy CIDR resolution. `TRUSTED_PROXY_HOPS` stays HTTPS-only.
+- No automatic account lockout and no `locked` status.
+- The same HTTP 401 body for an unknown email, a wrong password, and an inactive user.
 
 **Database changes**
 
-- None until counter storage is approved. Do not add a migration in advance.
+- None. No migration was added.
 
 ### Phase 1C — User management
 
@@ -258,13 +260,13 @@ No migration was added. Deactivation is `AuthService.deactivateUser` and has no 
 
 **API changes**
 
-- None beyond the routes in 1B.2B-Core, 1C, and 1D. Abuse Protection adds routes or responses only after its policy is approved.
+- None beyond the routes in 1B.2B-Core, 1C, and 1D. Abuse Protection adds login responses HTTP 400, 401, 429, and 503 on the existing login route. It does not add a route.
 
 **Security requirements**
 
 - The suite fails if a log or audit assertion sees a password, access token, or refresh token.
 - The suite fails if a **ยังไม่ระบุ** cell is present as `manage`, `view`, or `deny`.
-- The suite fails if Core contains a lockout, a delay schedule, or an HTTP 429 throttle.
+- The suite fails if Authentication Core adds a lockout. Abuse Protection's delay and HTTP 429 are covered by their own tests.
 
 **Unit tests**
 
@@ -319,15 +321,9 @@ Critical checks:
 
 ## 4. Blockers before implementation
 
-Phase 1B.2B-Core is implemented and awaiting review. It is not committed.
+Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
 
-Phase 1B.2B-Abuse Protection is blocked even if Core is later approved:
-
-- The progressive delay schedule is not approved.
-- The HTTP 429 policy is not approved.
-- Counter storage is not chosen.
-- The approved ceiling of 30 login requests per IP per 15 minutes stays unimplemented until those three items are approved.
-- Account lockout and a `locked` status stay rejected.
+Phase 1B.2B-Abuse Protection Stages 1–5 are implemented and are not committed. Stage 6 is in progress. No production rollout is approved. Account lockout and a `locked` status stay rejected. Staging and production Redis, TLS, ACL, proxy CIDRs, and HMAC secrets remain environment-specific, as recorded in the authentication policy.
 
 These remain unresolved and must not be invented during Core:
 
@@ -341,8 +337,8 @@ These remain unresolved and must not be invented during Core:
 ## 5. Sequence
 
 1. Phase 1B.1 is already committed.
-2. Phase 1B.2B-Core is implemented in the working tree and is waiting for review. It is not committed.
-3. Phase 1B.2B-Abuse Protection remains blocked until its policy is approved.
+2. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
+3. Phase 1B.2B-Abuse Protection Stages 1–5 are implemented and are not committed. Stage 6 contract and documentation is in progress. No production rollout is approved.
 4. Phase 1C user management.
 5. Phase 1D authorization beyond the active-user check.
 6. Phase 1E acceptance, including the existing health suite.
@@ -351,8 +347,8 @@ These remain unresolved and must not be invented during Core:
 
 | File | Action |
 |------|--------|
-| `docs/architecture/phase-1-authentication-policy.md` | Approval record. Not modified by the Core implementation. |
-| `docs/architecture/phase-1-implementation-plan.md` | Records that Core is implemented and Abuse Protection is blocked. |
+| `docs/architecture/phase-1-authentication-policy.md` | Records the committed Core policy and the implemented, uncommitted Abuse Protection behavior, including deployment inputs. |
+| `docs/architecture/phase-1-implementation-plan.md` | Records that Core is committed and that Abuse Protection Stages 1–5 are uncommitted while Stage 6 is in progress. |
 | `docs/architecture/phase-1-technical-design.md` | Not modified. |
 | `docs/requirements/permission-matrix.md` | Not modified. |
 

@@ -47,6 +47,55 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The request body is invalid, or a trusted proxy supplied a missing, empty, malformed, or all-trusted forwarding chain. The forwarding-chain failure is returned before credential verification.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown email, incorrect password, and inactive user return this same body. The response does not say which of those cases occurred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthFailureDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The client IP has exceeded 30 login requests in the rolling 15-minute window. Retry-After is an integer number of seconds, rounded up with ceiling, and recalculated for each rejected request from the oldest active events that must expire before another request fits. This is not a fixed 15-minute lock. The rejected request does not record an email failure.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds, calculated with ceiling, until enough of the oldest active IP events expire for another login request to fit. Recalculated on every rejected request. Not a fixed 15-minute lock.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Login is unavailable while Abuse Redis is not READY, including STARTING, RECOVERING, and FAILED, or when a required Redis operation fails. The body does not include a host, credential, or internal error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableDto"
+                }
+              }
+            }
           }
         },
         "summary": "",
@@ -248,6 +297,90 @@
           "refreshToken",
           "expiresIn",
           "user"
+        ]
+      },
+      "InvalidRequestDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "Invalid request"
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ]
+      },
+      "AuthFailureDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "enum": [
+              401
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "Invalid email or password"
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ]
+      },
+      "TooManyRequestsDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "enum": [
+              429
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "Too many requests"
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
+        ]
+      },
+      "ServiceUnavailableDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "enum": [
+              503
+            ]
+          },
+          "message": {
+            "type": "string",
+            "enum": [
+              "Service unavailable"
+            ]
+          }
+        },
+        "required": [
+          "statusCode",
+          "message"
         ]
       },
       "RefreshRequestDto": {
