@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+coverage
+.env
+.env.test
+.env.local
+apps/api/src/generated
+*.tsbuildinfo
+.superpowers/

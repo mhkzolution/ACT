@@ -1,0 +1,17 @@
+{
+  "name": "@act/config",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./typescript": "./typescript/base.json",
+    "./eslint": "./eslint/base.mjs",
+    "./prettier": "./prettier.json"
+  },
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "act",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @act/api --filter @act/web dev",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "db:migrate": "pnpm --filter @act/api exec prisma migrate dev",
+    "openapi:generate": "pnpm --filter @act/api openapi:export && pnpm --filter @act/api-client generate"
+  }
+}
