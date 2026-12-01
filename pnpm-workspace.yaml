@@ -4,3 +4,5 @@ packages:
 allowBuilds:
   '@prisma/engines': true
   prisma: true
+minimumReleaseAgeExclude:
+  - tailwind-merge@3.7.2
