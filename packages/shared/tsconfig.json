@@ -1,0 +1,11 @@
+{
+  "extends": "@act/config/typescript",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "types": ["vitest/globals"]
+  },
+  "include": ["src"]
+}
