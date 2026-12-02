@@ -1,10 +1,32 @@
-import { BadRequestException, Controller, Get, Query, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse, ApiForbiddenResponse } from "@nestjs/swagger";
+import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
 import { z } from "zod";
-import { AccessTokenGuard } from "../auth/access-token.guard";
-import { RoleRecordDto, UserErrorDto, UserListDto } from "./users.dto";
+import { AccessTokenGuard, type AuthenticatedRequest } from "../auth/access-token.guard";
+import { CreateUserDto, RoleRecordDto, UpdateUserDto, UserErrorDto, UserListDto, UserRecordDto } from "./users.dto";
 import { UsersManageGuard } from "./users-manage.guard";
 import { UsersService } from "./users.service";
+
+const createSchema = z.object({
+  email: z.string().trim().min(1).max(320),
+  password: z.string().min(1).max(1024),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "CS", "DOC"]),
+});
+
+const updateSchema = z.object({
+  email: z.string().trim().min(1).max(320),
+  version: z.number().int().min(1),
+});
+
+const userIdSchema = z.string().uuid();
 
 const listSchema = z.object({
   page: z.coerce.number().int().min(1),
@@ -45,6 +67,37 @@ export class UsersController {
   @ApiForbiddenResponse({ type: UserErrorDto })
   roles(): Promise<RoleRecordDto[]> {
     return this.users.roles();
+  }
+
+  @Post("users")
+  @HttpCode(200)
+  @ApiOperation({ operationId: "createUser" })
+  @ApiOkResponse({ type: UserRecordDto })
+  @ApiConflictResponse({ type: UserErrorDto })
+  create(@Req() request: AuthenticatedRequest, @Body() body: CreateUserDto): Promise<UserRecordDto> {
+    const parsed = createSchema.safeParse(body);
+    if (!parsed.success || !request.auth) {
+      throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
+    }
+    return this.users.create(request.auth.user.id, parsed.data);
+  }
+
+  @Patch("users/:id")
+  @ApiOperation({ operationId: "updateUser" })
+  @ApiOkResponse({ type: UserRecordDto })
+  @ApiNotFoundResponse({ type: UserErrorDto })
+  @ApiConflictResponse({ type: UserErrorDto })
+  update(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: UpdateUserDto,
+  ): Promise<UserRecordDto> {
+    const parsedId = userIdSchema.safeParse(id);
+    const parsed = updateSchema.safeParse(body);
+    if (!parsedId.success || !parsed.success || !request.auth) {
+      throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
+    }
+    return this.users.updateEmail(request.auth.user.id, parsedId.data, parsed.data.email, parsed.data.version);
   }
 }
 

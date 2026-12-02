@@ -45,6 +45,25 @@ export class RoleRecordDto {
   name!: string;
 }
 
+export class CreateUserDto {
+  @ApiProperty({ example: "user@act.local" })
+  email!: string;
+
+  @ApiProperty()
+  password!: string;
+
+  @ApiProperty({ enum: ["SUPER_ADMIN", "ADMIN", "CS", "DOC"] })
+  role!: "SUPER_ADMIN" | "ADMIN" | "CS" | "DOC";
+}
+
+export class UpdateUserDto {
+  @ApiProperty({ example: "new@act.local" })
+  email!: string;
+
+  @ApiProperty({ example: 1 })
+  version!: number;
+}
+
 export class UserErrorDto {
   @ApiProperty()
   statusCode!: number;

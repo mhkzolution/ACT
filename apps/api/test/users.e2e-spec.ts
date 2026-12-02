@@ -13,12 +13,16 @@ import { PrismaService } from "../src/prisma/prisma.service";
 const FORBIDDEN = { statusCode: 403, message: "Forbidden" };
 const UNAUTHORIZED = { statusCode: 401, message: "Unauthorized" };
 const INVALID = { statusCode: 400, message: "Invalid request" };
+const NOT_FOUND = { statusCode: 404, message: "User not found" };
+const EMAIL_CONFLICT = { statusCode: 409, message: "Email already exists" };
+const VERSION_CONFLICT = { statusCode: 409, message: "Version conflict" };
 
 describe("user listing and role catalog", () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: Redis;
   let adminToken = "";
+  let adminId = "";
   let csToken = "";
   const createdEmails: string[] = [];
 
@@ -43,6 +47,7 @@ describe("user listing and role catalog", () => {
     const admin = await createUser(prisma, "admin", "ADMIN", "active", password);
     const cs = await createUser(prisma, "cs", "CS", "active", password);
     createdEmails.push(admin.email, cs.email);
+    adminId = admin.id;
     adminToken = await login(app, admin.email, password);
     csToken = await login(app, cs.email, password);
   });
@@ -136,6 +141,132 @@ describe("user listing and role catalog", () => {
       { code: "DOC", name: "DOC" },
       { code: "SUPER_ADMIN", name: "Super Admin" },
     ]);
+  });
+
+  it("creates a normalized user and rejects a duplicate email", async () => {
+    const password = "created-user-password";
+    const email = uniqueEmail("created");
+    const permissions = await prisma.rolePermission.count();
+    const denied = await request(app.getHttpServer())
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${csToken}`)
+      .send({ email, password, role: "DOC" });
+    expect(denied.status).toBe(403);
+    expect(denied.body).toEqual(FORBIDDEN);
+    expect(await prisma.rolePermission.count()).toBe(permissions);
+
+    const created = await request(app.getHttpServer())
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: ` ${email.toUpperCase()} `, password, role: "DOC" });
+    expect(created.status).toBe(200);
+    expect(created.body).toMatchObject({ email, role: "DOC", status: "active", version: 1 });
+    expect(JSON.stringify(created.body)).not.toContain(password);
+    expect(JSON.stringify(created.body)).not.toContain("passwordHash");
+    createdEmails.push(email);
+    const stored = await prisma.user.findUniqueOrThrow({ where: { email }, include: { role: true } });
+    expect(stored.role.code).toBe("DOC");
+    expect(stored.passwordHash).not.toBe(password);
+    const audit = await prisma.securityAuditEvent.findMany({ where: { targetId: stored.id } });
+    expect(audit).toEqual([
+      expect.objectContaining({
+        actorUserId: adminId,
+        action: "user.create",
+        targetType: "user",
+        targetId: stored.id,
+      }),
+    ]);
+    expect(JSON.stringify(audit)).not.toContain(password);
+
+    const duplicate = await request(app.getHttpServer())
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email, password, role: "CS" });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body).toEqual(EMAIL_CONFLICT);
+    expect(await prisma.securityAuditEvent.count({ where: { targetId: stored.id } })).toBe(1);
+    const superAdmin = await createUser(prisma, "super", "SUPER_ADMIN", "active", "users-password-value");
+    createdEmails.push(superAdmin.email);
+    const superToken = await login(app, superAdmin.email, "users-password-value");
+    const superCreated = await request(app.getHttpServer())
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${superToken}`)
+      .send({ email: uniqueEmail("super-created"), password, role: "ADMIN" });
+    expect(superCreated.status).toBe(200);
+    expect(superCreated.body).toMatchObject({ role: "ADMIN", status: "active", version: 1 });
+    createdEmails.push(superCreated.body.email as string);
+
+    const invalid = await request(app.getHttpServer())
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: "not-an-email", password: "", role: "NOPE" });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body).toEqual(INVALID);
+  });
+
+  it("updates an email once per version and rejects conflicts", async () => {
+    const original = await createUser(prisma, "patch", "CS", "active", "users-password-value");
+    createdEmails.push(original.email);
+    const nextEmail = uniqueEmail("patched");
+    const stale = await request(app.getHttpServer())
+      .patch(`/api/v1/users/${original.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: nextEmail, version: 2 });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toEqual(VERSION_CONFLICT);
+    expect(await prisma.user.findUnique({ where: { email: nextEmail } })).toBeNull();
+    expect(await prisma.securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(0);
+
+    const missing = await request(app.getHttpServer())
+      .patch("/api/v1/users/00000000-0000-4000-8000-000000000099")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: nextEmail, version: 1 });
+    expect(missing.status).toBe(404);
+    expect(missing.body).toEqual(NOT_FOUND);
+
+    const updated = await request(app.getHttpServer())
+      .patch(`/api/v1/users/${original.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: ` ${nextEmail.toUpperCase()} `, version: 1 });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({ email: nextEmail, version: 2, role: "CS", status: "active" });
+    createdEmails.push(nextEmail);
+    const audits = await prisma.securityAuditEvent.findMany({
+      where: { targetId: original.id, action: "user.update" },
+    });
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ actorUserId: adminId, targetType: "user" });
+
+    const taken = await request(app.getHttpServer())
+      .patch(`/api/v1/users/${original.id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ email: adminId && (await prisma.user.findUniqueOrThrow({ where: { id: adminId } })).email, version: 2 });
+    expect(taken.status).toBe(409);
+    expect(taken.body).toEqual(EMAIL_CONFLICT);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: original.id } })).toMatchObject({
+      email: nextEmail,
+      version: 2,
+    });
+
+    const [first, second] = await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/api/v1/users/${original.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ email: uniqueEmail("race-a"), version: 2 }),
+      request(app.getHttpServer())
+        .patch(`/api/v1/users/${original.id}`)
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send({ email: uniqueEmail("race-b"), version: 2 }),
+    ]);
+    const statuses = [first.status, second.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    expect([first.body, second.body].find((body) => body.statusCode === 409)).toEqual(VERSION_CONFLICT);
+    const winner = [first, second].find((response) => response.status === 200);
+    expect(winner?.body.version).toBe(3);
+    createdEmails.push(winner?.body.email as string);
+    const finalUser = await prisma.user.findUniqueOrThrow({ where: { id: original.id } });
+    expect(finalUser.version).toBe(3);
+    expect(await prisma.securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(2);
   });
 });
 
