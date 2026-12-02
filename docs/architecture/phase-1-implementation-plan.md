@@ -1,7 +1,9 @@
 # ACT Phase 1B — Implementation Plan
 
-**Status:** Phase 1B.1 is committed as `371de9d481d80be643692ea683bf5aad8626df57`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Phase 1B.2B Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Phase 1C is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. Phase 1D is committed as `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. Phase 1E is ACCEPTED WITH LIMITATIONS in `dcc11be5b373e04916c1b97e5ed302656274edd1`. These commits are on `feat/phase-0-foundation`. No production rollout is approved.
-**Date:** 1 December 2026. Reconciled with the committed tree on 2 December 2026, and reconciled again on 2 December 2026 after Phase 1D and Phase 1E.
+**Closure:** CLOSED — ACCEPTED WITH LIMITATIONS. Phase 1B authentication and security is complete. Phase 1C user management is complete. Phase 1D authorization is implemented. Phase 1E testing and acceptance is accepted with limitations. Documentation reconciliation is complete. The approved Phase 1 commits are on `main`. No production rollout is approved.
+**Status:** Phase 1B.1 is committed as `371de9d481d80be643692ea683bf5aad8626df57`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Phase 1B.2B Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Phase 1C is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. Phase 1D is committed as `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. Phase 1E is accepted with limitations in `dcc11be5b373e04916c1b97e5ed302656274edd1`. These commits are on `main` at `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368`. They were committed while the branch was named `feat/phase-0-foundation`. GitHub later renamed that branch to `main`.
+**GitHub Actions:** Workflow CI, run `46827060342`, event `push`, branch `main`, commit `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368`, job `verify`, conclusion `success`, completed 2026-12-02 06:46:22 UTC. The successful job ran `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm openapi:generate`, `git diff --exit-code -- packages/api-client`, `pnpm build`, the PostgreSQL 18 service, the Redis service, and `prisma migrate deploy`. GitHub did not publish separate API or API-client pass counts. This result does not approve a production rollout.
+**Date:** 1 December 2026. Reconciled with the committed tree on 2 December 2026, reconciled again on 2 December 2026 after Phase 1D and Phase 1E, and closed on 2 December 2026 after the successful CI run on `main`.
 **Sources:** `docs/requirements/permission-matrix.md`, `docs/requirements/requirements-and-architecture.md`, `docs/architecture/phase-1-technical-design.md`, and `docs/architecture/phase-1-authentication-policy.md`.
 
 The authentication policy is the approval record for login, tokens, hashing, session behavior, and Abuse Protection. This plan follows that record. The technical design records the same approved decisions and keeps unresolved items open. A committed implementation is separate from production approval.
@@ -150,7 +152,7 @@ The implemented login order resolves the client IP, requires Redis `READY`, reco
 
 ### Phase 1C — User management
 
-**Status:** Implemented on `feat/phase-0-foundation`. Production rollout is not approved. Phase 1D is not part of these commits.
+**Status:** Implemented in the commits below. Those commits are on `main`. They were made while the branch was named `feat/phase-0-foundation`. Production rollout is not approved. Phase 1D is not part of these commits.
 
 | Order | Commit | Scope |
 |-------|--------|-------|
@@ -297,9 +299,9 @@ The commit adds `GET /api/v1/permissions`, the `RequirePermission` decorator, `P
 
 ### Phase 1E — Testing and acceptance
 
-**Status:** ACCEPTED WITH LIMITATIONS. Commit `dcc11be5b373e04916c1b97e5ed302656274edd1` adds the G5 test `authorizes the next request with the changed role on the same access token` to `apps/api/test/users.e2e-spec.ts`. Production rollout is not approved. Push and merge are not part of this acceptance. CI has not verified this commit because it has not been pushed and no pull request is open.
+**Status:** ACCEPTED WITH LIMITATIONS. Commit `dcc11be5b373e04916c1b97e5ed302656274edd1` adds the G5 test `authorizes the next request with the changed role on the same access token` to `apps/api/test/users.e2e-spec.ts`. Phase 1 is CLOSED — ACCEPTED WITH LIMITATIONS on `main`. Production rollout is not approved.
 
-Local verification on 2 December 2026:
+Local verification on 2 December 2026. These counts are local results, not counts published by GitHub Actions:
 
 | Check | Result |
 |-------|--------|
@@ -312,10 +314,14 @@ Local verification on 2 December 2026:
 | Web build | Passed |
 | OpenAPI generation run twice | Passed, with identical output and no API client diff |
 
+GitHub Actions workflow CI run `46827060342` completed with conclusion `success` for job `verify` on commit `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368` and branch `main`.
+
 Limitations:
 
 - Automated secret-leakage assertions do not cover every log and audit path. A future change that logs a request body can expose a password, access token, or refresh token without an assertion that fails the suite.
-- CI has not verified commit `dcc11be5b373e04916c1b97e5ed302656274edd1`.
+- DOC does not have a separate dedicated assertion on user routes. The approved acceptance criteria do not require that assertion.
+- Production rollout has not been approved. A successful CI run does not certify production readiness.
+- Commit `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169` has the subject `test(users): add phase 1c acceptance coverage`. Its diff updates the generated API client. That commit history stays unchanged.
 
 **Files affected**
 
@@ -417,14 +423,14 @@ These remain unresolved:
 4. Phase 1C user management is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`.
 5. The 2 December 2026 documentation reconciliation of Phase 1B and Phase 1C is committed as `335cb552d81d6af8a82605a7872777f35cc44c13`.
 6. Phase 1D centralized authorization is committed as `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`.
-7. Phase 1E acceptance, including the existing health suite and the G5 test, is committed as `dcc11be5b373e04916c1b97e5ed302656274edd1`. It is accepted with limitations. CI has not verified that commit. Production rollout is not approved.
+7. Phase 1E acceptance, including the existing health suite and the G5 test, is committed as `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1 is CLOSED — ACCEPTED WITH LIMITATIONS. GitHub Actions run `46827060342` succeeded on `main` at `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368`. Production rollout is not approved.
 
 ## 6. Files in this alignment
 
 | File | Action |
 |------|--------|
 | `docs/architecture/phase-1-authentication-policy.md` | Records the committed Core policy and the committed Abuse Protection behavior, including deployment inputs. Production rollout stays unapproved. |
-| `docs/architecture/phase-1-implementation-plan.md` | Records committed Phase 1B, Phase 1C, and Phase 1D work, and the Phase 1E acceptance with limitations. |
+| `docs/architecture/phase-1-implementation-plan.md` | Records Phase 1 as CLOSED — ACCEPTED WITH LIMITATIONS on `main`, including the successful CI run `46827060342`. |
 | `docs/architecture/phase-1-technical-design.md` | Records the same approved decisions and the implemented permission inspection route. Unresolved rows stay unresolved. |
 | `docs/requirements/permission-matrix.md` | Not modified. |
 

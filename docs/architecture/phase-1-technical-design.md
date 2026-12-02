@@ -1,6 +1,6 @@
 # ACT Phase 1A — Technical Design
 
-**Status:** Design revised 1 December 2026. Reconciled on 2 December 2026 with committed Phase 1B and Phase 1C. Reconciled again on 2 December 2026 with Phase 1D commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1E is ACCEPTED WITH LIMITATIONS. No production rollout is approved.
+**Status:** CLOSED — ACCEPTED WITH LIMITATIONS. Design revised 1 December 2026. Reconciled on 2 December 2026 with committed Phase 1B and Phase 1C, then with Phase 1D commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. The current branch is `main` at `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368`. GitHub Actions workflow CI run `46827060342`, job `verify`, completed with conclusion `success` on that commit. Those commits were made while the branch was named `feat/phase-0-foundation`. No production rollout is approved.
 **Date:** 1 December 2026  
 **Sources:** `docs/requirements/requirements-and-architecture.md`, `docs/requirements/permission-matrix.md`, and the Phase 0 code.  
 **This document does not change application code, Prisma schema, or migrations.**
@@ -386,7 +386,7 @@ Phase 1 implements the refresh token in the JSON body. If a later production dec
 
 Use the existing Vitest and Supertest setup. Do not add Playwright for this phase until a login screen is in scope.
 
-The tests below are implemented. Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1` adds `authorizes the next request with the changed role on the same access token` and is accepted with limitations. Local verification on 2 December 2026 passed the API suite with 20 files, 138 passed, 0 failed, and 0 skipped; the API client suite with 2 files and 4 passed; typecheck; lint; the API build; the web build; and two identical OpenAPI generations with no API client diff. Automated secret-leakage assertions do not cover every log and audit path, including a future logger that writes a request body. CI has not verified that commit because it has not been pushed and no pull request is open. Production rollout is not approved. Push and merge are not part of this acceptance.
+The tests below are implemented. Phase 1 is CLOSED — ACCEPTED WITH LIMITATIONS. Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1` adds `authorizes the next request with the changed role on the same access token`. Local verification on 2 December 2026 passed the API suite with 20 files, 138 passed, 0 failed, and 0 skipped; the API client suite with 2 files and 4 passed; typecheck; lint; the API build; the web build; and two identical OpenAPI generations with no API client diff. Those counts are local results. GitHub Actions run `46827060342` succeeded for job `verify` on `main` at `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368` and did not publish separate pass counts. Automated secret-leakage assertions do not cover every log and audit path, including a future logger that writes a request body. DOC has no separate assertion on user routes, and the approved criteria do not require one. Commit `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169` keeps its existing subject; its diff updates the generated API client. Production rollout is not approved, and the CI result does not certify production readiness.
 
 Implemented tests:
 
@@ -415,7 +415,7 @@ Completed and remaining work:
 5. User management and role catalog, guarded by effective `users.manage`. Implemented in `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`.
 6. Permission inspection, guarded by effective `security.manage`. Implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` as `GET /api/v1/permissions`, operationId `listPermissions`. It uses `RequirePermission`, `PermissionGuard`, `PermissionsService`, and `PermissionsController`. It does not add a Booking API, a Spare Space API, a Role-Permission Administration UI, or a role-permission mutation endpoint.
 7. OpenAPI export for the implemented routes, including `listPermissions`, is in the commits above and in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`.
-8. Phase 1E acceptance is commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. It is accepted with limitations. CI has not verified that commit. Production rollout is not approved.
+8. Phase 1E acceptance is commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1 is CLOSED — ACCEPTED WITH LIMITATIONS. GitHub Actions run `46827060342` succeeded on `main` at `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368`. Production rollout is not approved.
 
 Feature modules stay out of this sequence. Their guards are added with those modules, using keys that already exist.
 
@@ -517,4 +517,6 @@ The 1 December 2026 revision corrects Super Admin inheritance, stores `destinati
 
 The 2 December 2026 reconciliation records Phase 1B commits `371de9d481d80be643692ea683bf5aad8626df57`, `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`, and `e003a989a68b37105a0f598f27217ae2e3f9c91c`, and Phase 1C commits `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. Single-role assignment, Super Admin bootstrap, active and inactive status, Argon2id, and the user-management rules in section 4.1 are approved decisions. Section 4.2 stays unresolved. No production rollout is approved.
 
-A later reconciliation on 2 December 2026 records Phase 1D commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1D implements permission inspection. Phase 1E is accepted with limitations. The earlier documentation reconciliation is commit `335cb552d81d6af8a82605a7872777f35cc44c13`. Section 4.2 stays unresolved. CI has not verified the Phase 1E commit. No production rollout is approved.
+A later reconciliation on 2 December 2026 records Phase 1D commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1D implements permission inspection. Phase 1E is accepted with limitations. The earlier documentation reconciliation is commit `335cb552d81d6af8a82605a7872777f35cc44c13`. Section 4.2 stays unresolved. No production rollout is approved.
+
+The 2 December 2026 closure records Phase 1 as CLOSED — ACCEPTED WITH LIMITATIONS on `main` at `1e9a1b0f362a7abccb4b9634f836c5ab43bcc368`. GitHub Actions workflow CI run `46827060342`, job `verify`, completed with conclusion `success`. Section 4.2 stays unresolved. No production rollout is approved.
