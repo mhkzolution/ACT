@@ -60,6 +60,53 @@ export type CurrentSessionDto = {
     };
 };
 
+export type UserRecordDto = {
+    id: string;
+    email: string;
+    role: string;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type UserListDto = {
+    items: Array<UserRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type UserErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type RoleRecordDto = {
+    code: string;
+    name: string;
+};
+
+export type CreateUserDto = {
+    email: string;
+    password: string;
+    role: 'SUPER_ADMIN' | 'ADMIN' | 'CS' | 'DOC';
+};
+
+export type UpdateUserDto = {
+    email: string;
+    version: number;
+};
+
+export type UserVersionDto = {
+    version: number;
+};
+
+export type ChangeUserRoleDto = {
+    role: 'SUPER_ADMIN' | 'ADMIN' | 'CS' | 'DOC';
+    version: number;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -145,3 +192,129 @@ export type GetSessionResponses = {
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type ListUsersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users';
+};
+
+export type ListUsersErrors = {
+    401: UserErrorDto;
+    403: UserErrorDto;
+};
+
+export type ListUsersError = ListUsersErrors[keyof ListUsersErrors];
+
+export type ListUsersResponses = {
+    200: UserListDto;
+};
+
+export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
+
+export type CreateUserData = {
+    body: CreateUserDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users';
+};
+
+export type CreateUserErrors = {
+    409: UserErrorDto;
+};
+
+export type CreateUserError = CreateUserErrors[keyof CreateUserErrors];
+
+export type CreateUserResponses = {
+    200: UserRecordDto;
+};
+
+export type CreateUserResponse = CreateUserResponses[keyof CreateUserResponses];
+
+export type ListRolesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/roles';
+};
+
+export type ListRolesErrors = {
+    401: UserErrorDto;
+    403: UserErrorDto;
+};
+
+export type ListRolesError = ListRolesErrors[keyof ListRolesErrors];
+
+export type ListRolesResponses = {
+    200: Array<RoleRecordDto>;
+};
+
+export type ListRolesResponse = ListRolesResponses[keyof ListRolesResponses];
+
+export type UpdateUserData = {
+    body: UpdateUserDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{id}';
+};
+
+export type UpdateUserErrors = {
+    404: UserErrorDto;
+    409: UserErrorDto;
+};
+
+export type UpdateUserError = UpdateUserErrors[keyof UpdateUserErrors];
+
+export type UpdateUserResponses = {
+    200: UserRecordDto;
+};
+
+export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
+
+export type ActivateUserData = {
+    body: UserVersionDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{id}/activate';
+};
+
+export type ActivateUserResponses = {
+    200: UserRecordDto;
+};
+
+export type ActivateUserResponse = ActivateUserResponses[keyof ActivateUserResponses];
+
+export type DeactivateUserData = {
+    body: UserVersionDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{id}/deactivate';
+};
+
+export type DeactivateUserResponses = {
+    200: UserRecordDto;
+};
+
+export type DeactivateUserResponse = DeactivateUserResponses[keyof DeactivateUserResponses];
+
+export type ChangeUserRoleData = {
+    body: ChangeUserRoleDto;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/users/{id}/role';
+};
+
+export type ChangeUserRoleResponses = {
+    200: UserRecordDto;
+};
+
+export type ChangeUserRoleResponse = ChangeUserRoleResponses[keyof ChangeUserRoleResponses];
