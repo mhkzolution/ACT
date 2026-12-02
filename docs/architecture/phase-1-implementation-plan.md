@@ -1,10 +1,10 @@
 # ACT Phase 1B — Implementation Plan
 
-**Status:** Phase 1B.1 is committed as `371de9d`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection Stages 1–5 are implemented in the working tree and are not committed. Stage 6 contract and documentation is in progress in that same uncommitted tree. No production rollout is approved.
-**Date:** 1 December 2026  
+**Status:** Phase 1B.1 is committed as `371de9d481d80be643692ea683bf5aad8626df57`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Phase 1B.2B Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Phase 1C is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. These commits are on `feat/phase-0-foundation`. No production rollout is approved.
+**Date:** 1 December 2026. Reconciled with the committed tree on 2 December 2026.
 **Sources:** `docs/requirements/permission-matrix.md`, `docs/requirements/requirements-and-architecture.md`, `docs/architecture/phase-1-technical-design.md`, and `docs/architecture/phase-1-authentication-policy.md`.
 
-The authentication policy is the approval record for login, tokens, hashing, session behavior, and Abuse Protection. This plan follows that record. `docs/architecture/phase-1-technical-design.md` is not modified. This alignment updates documentation only. It does not modify application code, Prisma schema, migrations, or Phase 0.
+The authentication policy is the approval record for login, tokens, hashing, session behavior, and Abuse Protection. This plan follows that record. The technical design records the same approved decisions and keeps unresolved items open. A committed implementation is separate from production approval.
 
 ## 1. Decision register
 
@@ -28,8 +28,8 @@ Approving a technical decision does not add a cell to the permission matrix. Sta
 | DD-4 | Cookie attributes. | Rejected for Phase 1. Production cookie confirmation stays unresolved. |
 | DD-5 | CORS stays an explicit allowlist with `credentials: false` and no wildcard origin. | Approved |
 | DD-6 | Production domain, certificate, proxy, and VPN. | Unresolved. Open questions 9 and 10. |
-| DD-7 | One IP is limited to 30 login requests in a rolling 15 minutes. The over-limit response is HTTP 429 with a recalculated `Retry-After`. | Approved and implemented in the uncommitted Abuse Protection tree. |
-| DD-8 | Per-email control is a progressive delay of 0, 1, 2, 4, and 8 seconds, capped at 8 seconds, keyed by the normalized email. Counters are shared Redis keys updated by atomic Lua operations. | Approved and implemented in the uncommitted Abuse Protection tree. |
+| DD-7 | One IP is limited to 30 login requests in a rolling 15 minutes. The over-limit response is HTTP 429 with a recalculated `Retry-After`. | Approved and implemented in `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Production rollout is not approved. |
+| DD-8 | Per-email control is a progressive delay of 0, 1, 2, 4, and 8 seconds, capped at 8 seconds, keyed by the normalized email. Counters are shared Redis keys updated by atomic Lua operations. | Approved and implemented in `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Production rollout is not approved. |
 
 Phase 1 transport is JSON. Requirements section 5.1 still requires a separate production confirmation of storage and cookie policy when the domain exists. DD-3 does not close that confirmation.
 
@@ -56,7 +56,7 @@ Endpoints:
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/session` requires the access token, checks that the user is active, and returns permissions loaded from the current database rows. It does not authorize business modules.
 
-No migration was added. Deactivation is `AuthService.deactivateUser` and has no user-management route. The web client keeps tokens in `apps/web/src/features/auth/session-memory.ts`. Production `NODE_ENV` requires an `https` `WEB_ORIGIN` and a `JWT_SECRET` that is not a placeholder.
+No migration was added. `AuthService.deactivateUser` sets the user inactive and revokes that user's refresh tokens whose `revoked_at` is null. It does not increment `version`, does not write an audit event, and has no route. Phase 1C leaves that method unchanged. The web client keeps tokens in `apps/web/src/features/auth/session-memory.ts`. Production `NODE_ENV` requires an `https` `WEB_ORIGIN` and a `JWT_SECRET` that is not a placeholder.
 
 **Files affected**
 
@@ -122,11 +122,11 @@ No migration was added. Deactivation is `AuthService.deactivateUser` and has no 
 
 - The three routes follow the approved policy.
 - `expiresIn` is 900, and refresh expiry is 12 hours from login.
-- Abuse Protection is a separate uncommitted slice and is not part of the Core commit.
+- Abuse Protection is commit `e003a989a68b37105a0f598f27217ae2e3f9c91c` and is separate from the Core commit.
 
 ### Phase 1B.2B-Abuse Protection
 
-**Status:** Stages 1–5 are implemented in the working tree and are not committed. Stage 6 contract and documentation is in progress in that tree. No production rollout is approved.
+**Status:** Implemented. Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Production rollout is not approved. Staging and production Redis, TLS, ACL, proxy CIDRs, and HMAC secrets remain environment-specific.
 
 The implemented login order resolves the client IP, requires Redis `READY`, records the IP request, then validates the body, normalizes the email, allocates an email admission, verifies credentials, and either resets the email counters or records the failure and applies the delay. The delay stays outside the user-row lock.
 
@@ -149,18 +149,45 @@ The implemented login order resolves the client IP, requires Redis `READY`, reco
 
 ### Phase 1C — User management
 
+**Status:** Implemented on `feat/phase-0-foundation`. Production rollout is not approved. Phase 1D is not part of these commits.
+
+| Order | Commit | Scope |
+|-------|--------|-------|
+| 1 | `1935551e6c4da1cc83d60e56d9a6923f1a1891d0` | User listing and role catalog. |
+| 2 | `046272b4303af578f42ea218a4423ffee09678d6` | User creation and update. |
+| 3 | `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca` | User lifecycle and security audit. |
+| 4 | `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169` | Acceptance coverage and the generated API contract. |
+
+Approved decisions implemented here:
+
+- The user list defaults to page 1 and 20 items. The default sort is `email ASC`, then `id ASC`. The accepted `sort` value is `email`, and `order` is `asc` or `desc`. A maximum page size remains unresolved.
+- A duplicate email returns HTTP 409 `{ statusCode: 409, message: "Email already exists" }`.
+- A missing user returns HTTP 404 `{ statusCode: 404, message: "User not found" }`.
+- A version mismatch returns HTTP 409 `{ statusCode: 409, message: "Version conflict" }`.
+- An invalid request returns HTTP 400 `{ statusCode: 400, message: "Invalid request" }`.
+- Authentication failure returns HTTP 401 `{ statusCode: 401, message: "Unauthorized" }`.
+- A caller without effective `users.manage` returns HTTP 403 `{ statusCode: 403, message: "Forbidden" }`.
+- Every route uses `AccessTokenGuard` and then `UsersManageGuard`. The guard reads `request.auth.permissions["users.manage"]` and calls `allows`. It does not compare role names.
+- Super Admin and Admin keep their direct `users.manage` grant. CS and DOC receive no new permission row.
+- Create, email update, activation, deactivation, and role change lock the user row with `SELECT id FROM users WHERE id = CAST($id AS uuid) FOR UPDATE`, check `version` before writing, increment `version` once, and write one security audit event in the same transaction. The actions are `user.create`, `user.update`, `user.activate`, `user.deactivate`, and `user.role`.
+- Deactivation revokes refresh tokens for that user where `revoked_at` is null. Tokens that already have `revoked_at`, and tokens belonging to another user, stay as they are.
+
 **Files affected**
 
+- `apps/api/src/app.module.ts`
 - `apps/api/src/users/users.module.ts`
+- `apps/api/src/users/users-manage.guard.ts`
 - `apps/api/src/users/users.controller.ts`
+- `apps/api/src/users/users.dto.ts`
 - `apps/api/src/users/users.service.ts`
 - `apps/api/test/users.e2e-spec.ts`
+- `packages/api-client/openapi.json` and the generated client, in commit `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`
 
 **Database changes**
 
 - Updates `users` and writes `security_audit_events`.
-- Deactivation sets `inactive` and revokes that user's active refresh tokens in the same transaction.
-- No permission-seed changes and no new migration for the existing user columns.
+- Deactivation sets `inactive` and revokes that user's refresh tokens whose `revoked_at` is null in the same transaction as the version increment and the audit event.
+- No permission-seed changes. No new migration. The existing Phase 1B.1 migration is unchanged.
 
 **API changes**
 
@@ -171,17 +198,17 @@ The implemented login order resolves the client IP, requires Redis `READY`, reco
 - `POST /api/v1/users/:id/deactivate`
 - `PUT /api/v1/users/:id/role`
 - `GET /api/v1/roles`
-- Every route requires effective `users.manage`.
-- Pagination is server-side. Page size is not chosen here.
+- Every route requires a valid access token and effective `users.manage`.
+- Pagination is server-side. The default page size is 20. The maximum page size remains unresolved.
 
 **Security requirements**
 
-- The guard uses the evaluator from Phase 1D. It does not compare role names in the controller.
-- CS and DOC are not given a `users.manage` row in order to produce a denial.
+- `UsersManageGuard` uses `allows` on the effective `users.manage` value loaded for the access token. It does not compare role names. The shared permission guard in Phase 1D remains a later scope.
+- CS and DOC have no `users.manage` row. That absence stays missing. The guard rejects the request when `allows` does not grant `manage`.
 - Password input is hashed with the approved Argon2id parameters and omitted from responses and audit rows.
 - The code does not invent a password-complexity or reset rule.
-- Role and status updates check `version` and return `409` on a mismatch.
-- Audit and user changes commit or roll back together.
+- Every mutation checks `version` after the row lock and returns `409` on a mismatch.
+- The user change, the single version increment, and the audit event commit or roll back together.
 - One user has one role.
 
 **Unit tests**
@@ -323,9 +350,11 @@ Critical checks:
 
 Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
 
-Phase 1B.2B-Abuse Protection Stages 1–5 are implemented and are not committed. Stage 6 is in progress. No production rollout is approved. Account lockout and a `locked` status stay rejected. Staging and production Redis, TLS, ACL, proxy CIDRs, and HMAC secrets remain environment-specific, as recorded in the authentication policy.
+Phase 1B.2B-Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Production rollout is not approved. Account lockout and a `locked` status stay rejected. Staging and production Redis, TLS, ACL, proxy CIDRs, and HMAC secrets remain environment-specific, as recorded in the authentication policy.
 
-These remain unresolved and must not be invented during Core:
+Phase 1C is committed in the four commits listed in section 2. No new migration was added.
+
+These remain unresolved:
 
 - Password complexity and password reset.
 - Security-audit retention.
@@ -333,23 +362,26 @@ These remain unresolved and must not be invented during Core:
 - Production cookie confirmation required by requirements section 5.1.
 - CS and DOC user-management rights.
 - DOC Contact, which is open question 13.
+- Maximum user-list page size.
+- Staging and production Redis host, port, ACL credentials, trusted proxy CIDRs, and HMAC secrets. The authentication policy records local and CI values, states that production sets `REDIS_TLS=true` when Redis is configured, and leaves staging TLS to that network. Those statements are not a production rollout approval.
+- Abuse Protection production rollout.
 
 ## 5. Sequence
 
-1. Phase 1B.1 is already committed.
+1. Phase 1B.1 is committed as `371de9d481d80be643692ea683bf5aad8626df57`.
 2. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
-3. Phase 1B.2B-Abuse Protection Stages 1–5 are implemented and are not committed. Stage 6 contract and documentation is in progress. No production rollout is approved.
-4. Phase 1C user management.
-5. Phase 1D authorization beyond the active-user check.
-6. Phase 1E acceptance, including the existing health suite.
+3. Phase 1B.2B-Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Production rollout is not approved.
+4. Phase 1C user management is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`.
+5. Phase 1D authorization beyond the active-user check and the user-management guard remains the next implementation scope.
+6. Phase 1E acceptance, including the existing health suite, remains after Phase 1D.
 
 ## 6. Files in this alignment
 
 | File | Action |
 |------|--------|
-| `docs/architecture/phase-1-authentication-policy.md` | Records the committed Core policy and the implemented, uncommitted Abuse Protection behavior, including deployment inputs. |
-| `docs/architecture/phase-1-implementation-plan.md` | Records that Core is committed and that Abuse Protection Stages 1–5 are uncommitted while Stage 6 is in progress. |
-| `docs/architecture/phase-1-technical-design.md` | Not modified. |
+| `docs/architecture/phase-1-authentication-policy.md` | Records the committed Core policy and the committed Abuse Protection behavior, including deployment inputs. Production rollout stays unapproved. |
+| `docs/architecture/phase-1-implementation-plan.md` | Records committed Phase 1B and Phase 1C work, and the remaining Phase 1D and Phase 1E sequence. |
+| `docs/architecture/phase-1-technical-design.md` | Records the same approved decisions. Unresolved rows stay unresolved. |
 | `docs/requirements/permission-matrix.md` | Not modified. |
 
 Phase 0 and both existing migrations were not modified. No new migration was added.

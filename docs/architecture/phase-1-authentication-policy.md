@@ -1,16 +1,18 @@
 # Phase 1B.2A — Authentication and Security Policy
 
-**Status:** Authentication Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection Stages 1–5 are implemented in the working tree and are not committed. Stage 6 records the contract and this policy in that same uncommitted tree. This document does not approve a production rollout.
-**Baseline:** Phase 1B.1 commit `371de9d` and Authentication Core commit `76e742267bc6750007c26f4c3b8ef7c9c599fbe8` on `feat/phase-0-foundation`. Those commits, their migrations, the permission matrix, and Phase 0 are unchanged.
+**Status:** Authentication Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection Stages 1–6, including the API contract, are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. This document does not approve a production rollout.
+**Baseline:** Phase 1B.1 commit `371de9d481d80be643692ea683bf5aad8626df57`, Authentication Core commit `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`, and Abuse Protection commit `e003a989a68b37105a0f598f27217ae2e3f9c91c` on `feat/phase-0-foundation`. Those commits, their migrations, the permission matrix, and Phase 0 are unchanged by the 2 December 2026 documentation reconciliation.
 **Sources:** `docs/requirements/requirements-and-architecture.md`, `docs/requirements/permission-matrix.md`, `docs/architecture/phase-1-technical-design.md`, `docs/architecture/phase-1-implementation-plan.md`, and the Phase 0 API configuration.
 
-`docs/architecture/phase-1-technical-design.md` is not edited by this finalization. Where it still says a decision is only proposed, this policy is the later approval record.
+The technical design records the approved decisions in this policy as approved. Items that remain unresolved stay unresolved there. Phase 1C is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. Those commits add no migration. Their production rollout is not approved.
 
 | Label | Meaning |
 |-------|---------|
-| Approved | Accepted for the behavior recorded here. A production rollout still needs a separate approval. |
+| Approved | Accepted for the behavior recorded here. |
+| Implemented | Present in the named commit. Implementation does not grant production approval. |
 | Rejected | Not accepted. Do not implement it. |
 | Unresolved | Open. No value is chosen here. |
+| Production approval | A separate approval required before a production deployment. It is not granted by this policy. |
 
 ## 1. What Phase 0 already does
 
@@ -42,7 +44,7 @@ These rows are approved. They are not business-rule changes beyond the requireme
 | R-2 | Phase 1 returns both tokens in JSON. Both are memory-only. The client must not use `localStorage` or other persistent browser storage. A reload requires login again. Production transport requires HTTPS. |
 | R-3 | Phase 1 sets no authentication cookie. |
 | R-4 | CORS uses an explicit allowlist, `credentials: false`, and no wildcard origin. No production origin is invented. |
-| R-6 | Reuse of a revoked refresh token revokes all active refresh tokens for that user. That handling is atomic and issues no new pair. Deactivation revokes all refresh tokens for that user. Every protected request checks that the user is `active`. Concurrent sessions are allowed. |
+| R-6 | Reuse of a revoked refresh token revokes all active refresh tokens for that user. That handling is atomic and issues no new pair. User-management deactivation revokes that user's refresh tokens whose `revoked_at` is null. Every protected request checks that the user is `active`. Concurrent sessions are allowed. |
 | R-8 | Argon2id uses 19 MiB of memory, 2 iterations, and parallelism 1. |
 | R-5 ceiling | One IP is limited to 30 login requests in a rolling 15 minutes. Request 31 and later returns HTTP 429 with `Retry-After`. This is not an account lock and not a user status. A successful login does not reset the IP counter. |
 | R-5 mechanism | Failed credential attempts for a normalized email use a progressive delay. Sequence 1 waits 0 seconds, 2 waits 1 second, 3 waits 2 seconds, 4 waits 4 seconds, and 5 and above stay at 8 seconds. A successful login resets the active and previous email counters. |
@@ -54,6 +56,7 @@ These rows are approved. They are not business-rule changes beyond the requireme
 | AP-6 | Client IP uses `TRUSTED_PROXY_CIDRS`. An untrusted peer uses the TCP address and ignores forwarding headers. A trusted peer walks `X-Forwarded-For` from the right and skips only listed proxies. `X-Real-IP` is never used. `TRUSTED_PROXY_HOPS` remains only for HTTPS. A missing, empty, malformed, or all-trusted chain returns HTTP 400 `{ statusCode: 400, message: "Invalid request" }` before credential verification. |
 | AP-7 | The IP limit response is `{ statusCode: 429, message: "Too many requests" }`. `Retry-After` is the ceiling, in whole seconds, of the time until enough of the oldest active IP events expire for another request to fit. It is recalculated on every rejection. It is not a fixed 15-minute lock. An IP rejection does not record an email failure. |
 | AP-8 | Unknown email, incorrect password, and inactive user return `{ statusCode: 401, message: "Invalid email or password" }`. |
+| UM-1 | The user list defaults to page 1 and 20 items, sorted by `email ASC` and then `id ASC`. Phase 1C commit `1935551e6c4da1cc83d60e56d9a6923f1a1891d0` implements this default. A maximum page size remains unresolved. |
 
 ### 2.2 Rejected
 
@@ -76,7 +79,9 @@ No value is chosen for any row. A number or mechanism that is not in section 2.1
 | Production domain, certificate, proxy, and VPN | Open questions 9 and 10. Requirements section 4.2 is only an initial direction. |
 | Production cookie confirmation | Requirements section 5.1. Phase 1 uses JSON and does not close this confirmation. |
 | Who besides Super Admin and Admin may manage users | CS and DOC remain **ยังไม่ระบุ**. |
-| User-list page size and sort | Not specified. |
+| Maximum user-list page size | Not specified. The default page size and sort are approved as UM-1. |
+| Staging and production Redis host, port, ACL credentials, trusted proxy CIDRs, and HMAC secrets | Section 6 names local and CI values only. It does not name the staging or production secrets or ranges. |
+| Abuse Protection production rollout | The behavior is committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Deployment beyond local development and CI has no approval. |
 | DOC Contact permission | Open question 13. |
 
 Confirmed rules that stay in force:
@@ -94,7 +99,7 @@ The API returns both tokens in JSON and sets no cookie. A client keeps them in m
 
 A successful refresh claims the presented token only while `revoked_at` is null, revokes it, and inserts the successor in the same transaction. If that claim updates no row and the hash is already revoked, the same transaction revokes every still-active refresh token for that user and inserts nothing. Unknown and expired tokens also insert nothing. Overlapping refreshes of one token have one winner. The loser is reuse and ends that user's other active sessions, including the winner's new token.
 
-Logout revokes only the presented refresh token and returns `204` even when it was already revoked. Deactivation, in one transaction, sets `inactive` and revokes all of that user's active refresh tokens. That endpoint belongs to user management, not to the authentication slice. Login and refresh for an inactive user use the generic authentication failure.
+Logout revokes only the presented refresh token and returns `204` even when it was already revoked. User-management deactivation, in one transaction, sets `inactive`, revokes that user's refresh tokens whose `revoked_at` is null, checks `version`, increments `version` once, and writes one security audit event. That route is Phase 1C. `AuthService.deactivateUser` remains the earlier method: it sets `inactive` and revokes unrevoked refresh tokens, and it does not increment `version` or write an audit event. Login and refresh for an inactive user use the generic authentication failure.
 
 Every protected request loads the user, rejects a missing or `inactive` user, and evaluates permissions from current database rows. A role change applies on the next request. Outstanding tokens are not rewritten. More than one active refresh token per user is allowed.
 
@@ -108,7 +113,7 @@ Invalid request bodies and an invalid trusted forwarding chain both use HTTP 400
 
 ## 4. Remaining blockers
 
-Authentication Core is committed. Abuse Protection Stages 1–5 are implemented and are not committed. Stage 6 is the contract and this policy. Neither state approves a production rollout.
+Authentication Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Neither commit approves a production rollout.
 
 | Blocker | What it stops |
 |---------|----------------|
