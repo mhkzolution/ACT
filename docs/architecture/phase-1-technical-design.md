@@ -1,6 +1,6 @@
 # ACT Phase 1A — Technical Design
 
-**Status:** Design revised 1 December 2026. Reconciled on 2 December 2026 with committed Phase 1B and Phase 1C. Phase 1D and Phase 1E remain unimplemented. No production rollout is approved.
+**Status:** Design revised 1 December 2026. Reconciled on 2 December 2026 with committed Phase 1B and Phase 1C. Reconciled again on 2 December 2026 with Phase 1D commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1E is ACCEPTED WITH LIMITATIONS. No production rollout is approved.
 **Date:** 1 December 2026  
 **Sources:** `docs/requirements/requirements-and-architecture.md`, `docs/requirements/permission-matrix.md`, and the Phase 0 code.  
 **This document does not change application code, Prisma schema, or migrations.**
@@ -183,9 +183,9 @@ Nest modules:
 
 - `auth` for login, refresh, logout, and the access-token guard. Implemented in `76e742267bc6750007c26f4c3b8ef7c9c599fbe8` and `e003a989a68b37105a0f598f27217ae2e3f9c91c`.
 - `users` for the user-management operations. Implemented in the Phase 1C commits recorded in the implementation plan. `UsersManageGuard` calls `allows` on the effective `users.manage` value loaded for the access token.
-- `permissions` for effective-permission evaluation, implemented with the Phase 1B.1 evaluator. `GET /api/v1/permissions` remains Phase 1D and is not implemented.
+- `permissions` for effective-permission evaluation, implemented with the Phase 1B.1 evaluator, and for `GET /api/v1/permissions`, implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. `PermissionsController` uses `AccessTokenGuard` and then `PermissionGuard`, with `RequirePermission("security.manage")`. The OpenAPI operationId is `listPermissions`.
 
-`PrismaModule` stays the database access point. User-management authorization does not compare role names. A shared permission guard for later product routes remains Phase 1D.
+`PrismaModule` stays the database access point. User-management authorization does not compare role names. `PermissionGuard` reads `request.auth.permissions` and does not query the database. It checks those values with the existing `allows` function. The access-token path evaluated them with the existing `effectivePermission` function.
 
 Pino redact paths gain any new request fields that can carry a password or token. The existing exception filter stays the source of the public 500 body.
 
@@ -255,7 +255,7 @@ Constraints:
 - `permissions.key` is unique.
 - `role_permissions` primary key is `(role_id, permission_id)`.
 - `effect` is limited to `manage`, `view`, and `deny`.
-- `users.email` is unique on the normalized lowercase value.
+- `users.email` has unique index `users_email_key`. CHECK constraint `users_email_normalized` requires `email = lower(email)`.
 - `users.status` is limited to `active` and `inactive`.
 - `users.role_id` references `roles`. One role per user is the approved decision in section 3.3.
 - `users.version` starts at 1 and is checked on update.
@@ -265,7 +265,7 @@ Constraints:
 
 Indexes:
 
-- Unique index on `lower(users.email)`.
+- Unique index `users_email_key` on `users.email`.
 - Index on `users.role_id`.
 - Index on `refresh_tokens.user_id`.
 - Partial index on `refresh_tokens.user_id` where `revoked_at` is null, for logout-all and deactivation.
@@ -357,7 +357,13 @@ A version mismatch is HTTP 409 `{ statusCode: 409, message: "Version conflict" }
 
 `GET /api/v1/roles` requires a valid access token and effective `users.manage`, because role assignment needs the confirmed role catalog. The body is the four role codes and names, ordered by code ascending.
 
-`GET /api/v1/permissions` is Phase 1D and is not implemented. The approved design requires effective `security.manage`. It returns confirmed keys and, for each role, the effective effect after Super Admin inheritance. Roles with no row for a key omit that key. The response does not contain placeholder allow or deny values for missing cells.
+`GET /api/v1/permissions` is implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. The OpenAPI operationId is `listPermissions`. The route uses `AccessTokenGuard` and then `PermissionGuard`, and requires effective `security.manage`.
+
+`PermissionGuard` reads `request.auth.permissions`. It does not query the database. The access-token path evaluated those values with the existing `effectivePermission` function, and the guard checks them with the existing `allows` function. A missing authentication context returns HTTP 401 `{ statusCode: 401, message: "Unauthorized" }`. Missing or empty permission metadata returns HTTP 403 `{ statusCode: 403, message: "Forbidden" }`. Method metadata overrides controller metadata. A missing permission, a missing effect, `deny`, or `view` when the route requires `manage` returns the same HTTP 403 body.
+
+`PermissionsService.list` reads the permission registry, the roles, and the role-permission relations. It calculates each effect with `effectivePermission`. Returned effects are `manage`, `view`, or `deny`. A role with no row for a key omits that key. A missing cell is not returned as `missing`, `null`, or `deny`. A permission with no returned effect stays in the list with `effects: []`. The service does not hardcode the permission matrix. The response does not contain placeholder allow or deny values for missing cells.
+
+This route does not add a Booking API, a Spare Space API, a Role-Permission Administration UI, or a role-permission mutation endpoint.
 
 Phase 1 implements the refresh token in the JSON body. If a later production decision uses a cookie, the refresh field leaves the JSON and the cookie attributes are specified in that decision. Production cookie approval remains open. JSON transport for Phase 1 is implemented in `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
 
@@ -380,7 +386,9 @@ Phase 1 implements the refresh token in the JSON body. If a later production dec
 
 Use the existing Vitest and Supertest setup. Do not add Playwright for this phase until a login screen is in scope.
 
-Tests that belong with the later implementation:
+The tests below are implemented. Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1` adds `authorizes the next request with the changed role on the same access token` and is accepted with limitations. Local verification on 2 December 2026 passed the API suite with 20 files, 138 passed, 0 failed, and 0 skipped; the API client suite with 2 files and 4 passed; typecheck; lint; the API build; the web build; and two identical OpenAPI generations with no API client diff. Automated secret-leakage assertions do not cover every log and audit path, including a future logger that writes a request body. CI has not verified that commit because it has not been pushed and no pull request is open. Production rollout is not approved. Push and merge are not part of this acceptance.
+
+Implemented tests:
 
 - Login succeeds for an active user and rejects an inactive user, a wrong password, and an unknown email with the same status and message shape.
 - Refresh rotates the token and rejects a revoked, expired, or reused token.
@@ -405,14 +413,15 @@ Completed and remaining work:
 3. Login, refresh, and logout. Implemented in `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Abuse Protection is implemented in `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Its production rollout is not approved.
 4. Access-token guard for routes that require an authenticated user. Implemented in `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
 5. User management and role catalog, guarded by effective `users.manage`. Implemented in `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`.
-6. Permission inspection, guarded by effective `security.manage`. This is Phase 1D and remains unimplemented.
-7. OpenAPI export for the implemented routes is in the commits above. Phase 1D routes are not in that contract.
+6. Permission inspection, guarded by effective `security.manage`. Implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` as `GET /api/v1/permissions`, operationId `listPermissions`. It uses `RequirePermission`, `PermissionGuard`, `PermissionsService`, and `PermissionsController`. It does not add a Booking API, a Spare Space API, a Role-Permission Administration UI, or a role-permission mutation endpoint.
+7. OpenAPI export for the implemented routes, including `listPermissions`, is in the commits above and in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`.
+8. Phase 1E acceptance is commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. It is accepted with limitations. CI has not verified that commit. Production rollout is not approved.
 
 Feature modules stay out of this sequence. Their guards are added with those modules, using keys that already exist.
 
 ## 4. Decision status
 
-Approved means the decision is accepted. Implemented means the named commit contains it. Production approval is separate and is not granted for Abuse Protection or for Phase 1C.
+Approved means the decision is accepted. Implemented means the named commit contains it. Production approval is separate and is not granted for Abuse Protection, Phase 1C, Phase 1D, or Phase 1E.
 
 ### 4.1 Approved and implemented
 
@@ -430,6 +439,7 @@ Approved means the decision is accepted. Implemented means the named commit cont
 | Duplicate email HTTP 409, missing user HTTP 404, version conflict HTTP 409 | Approved and implemented in `046272b4303af578f42ea218a4423ffee09678d6` and `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`. |
 | Row lock, version check, one version increment, and one audit event per successful user mutation | Approved and implemented in `046272b4303af578f42ea218a4423ffee09678d6` and `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`. |
 | Deactivation revokes that user's refresh tokens whose `revoked_at` is null | Approved and implemented in `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`. |
+| Permission inspection through `GET /api/v1/permissions` | Requires effective `security.manage`. Implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. Production rollout is not approved. |
 
 ### 4.2 Unresolved
 
@@ -442,7 +452,7 @@ These remain open. This reconciliation does not choose a value for them.
 | Password length, complexity, expiry, self-service change, and administrator reset | Not specified. No complexity rule is created here. |
 | User profile fields other than email, role, and status | Not specified. |
 | Who besides Admin and Super Admin may manage users | CS and DOC are **ยังไม่ระบุ**. |
-| Who may list permissions besides Super Admin | Only `security.manage` is confirmed. The inspection route remains Phase 1D. |
+| Who may list permissions besides Super Admin | Only `security.manage` is confirmed. The route is implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and still requires that grant. No other role is approved here. |
 | Maximum user-list page size | The default page size and sort are approved. A maximum is not specified. |
 | Security-audit retention | Destination history retention is five years. That period is not confirmed for security events. |
 | DOC Contact permission | Open question 13. |
@@ -506,3 +516,5 @@ Checks required by this revision:
 The 1 December 2026 revision corrects Super Admin inheritance, stores `destination_history.export` as `deny` for all four roles, and splits Cut-off into create, update, and delete.
 
 The 2 December 2026 reconciliation records Phase 1B commits `371de9d481d80be643692ea683bf5aad8626df57`, `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`, and `e003a989a68b37105a0f598f27217ae2e3f9c91c`, and Phase 1C commits `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. Single-role assignment, Super Admin bootstrap, active and inactive status, Argon2id, and the user-management rules in section 4.1 are approved decisions. Section 4.2 stays unresolved. No production rollout is approved.
+
+A later reconciliation on 2 December 2026 records Phase 1D commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and Phase 1E commit `dcc11be5b373e04916c1b97e5ed302656274edd1`. Phase 1D implements permission inspection. Phase 1E is accepted with limitations. The earlier documentation reconciliation is commit `335cb552d81d6af8a82605a7872777f35cc44c13`. Section 4.2 stays unresolved. CI has not verified the Phase 1E commit. No production rollout is approved.

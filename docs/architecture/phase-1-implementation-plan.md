@@ -1,7 +1,7 @@
 # ACT Phase 1B — Implementation Plan
 
-**Status:** Phase 1B.1 is committed as `371de9d481d80be643692ea683bf5aad8626df57`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Phase 1B.2B Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Phase 1C is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. These commits are on `feat/phase-0-foundation`. No production rollout is approved.
-**Date:** 1 December 2026. Reconciled with the committed tree on 2 December 2026.
+**Status:** Phase 1B.1 is committed as `371de9d481d80be643692ea683bf5aad8626df57`. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`. Phase 1B.2B Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Phase 1C is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`. Phase 1D is committed as `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. Phase 1E is ACCEPTED WITH LIMITATIONS in `dcc11be5b373e04916c1b97e5ed302656274edd1`. These commits are on `feat/phase-0-foundation`. No production rollout is approved.
+**Date:** 1 December 2026. Reconciled with the committed tree on 2 December 2026, and reconciled again on 2 December 2026 after Phase 1D and Phase 1E.
 **Sources:** `docs/requirements/permission-matrix.md`, `docs/requirements/requirements-and-architecture.md`, `docs/architecture/phase-1-technical-design.md`, and `docs/architecture/phase-1-authentication-policy.md`.
 
 The authentication policy is the approval record for login, tokens, hashing, session behavior, and Abuse Protection. This plan follows that record. The technical design records the same approved decisions and keeps unresolved items open. A committed implementation is separate from production approval.
@@ -63,7 +63,8 @@ No migration was added. `AuthService.deactivateUser` sets the user inactive and 
 - `apps/api/src/auth/auth.module.ts`
 - `apps/api/src/auth/auth.controller.ts`
 - `apps/api/src/auth/auth.service.ts`
-- `apps/api/src/auth/jwt.ts`
+- `apps/api/src/auth/access-token.ts`
+- `apps/api/src/auth/refresh-token.ts`
 - `apps/api/src/auth/password-hasher.ts`
 - `apps/api/src/auth/bootstrap-super-admin.ts` and a package script
 - `apps/api/src/auth/access-token.guard.ts` for JWT validation and the active-user check
@@ -203,7 +204,7 @@ Approved decisions implemented here:
 
 **Security requirements**
 
-- `UsersManageGuard` uses `allows` on the effective `users.manage` value loaded for the access token. It does not compare role names. The shared permission guard in Phase 1D remains a later scope.
+- `UsersManageGuard` uses `allows` on the effective `users.manage` value loaded for the access token. It does not compare role names. `PermissionGuard`, committed in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`, does not replace this guard. User routes stay on `UsersManageGuard`.
 - CS and DOC have no `users.manage` row. That absence stays missing. The guard rejects the request when `allows` does not grant `manage`.
 - Password input is hashed with the approved Argon2id parameters and omitted from responses and audit rows.
 - The code does not invent a password-complexity or reset rule.
@@ -229,29 +230,51 @@ Approved decisions implemented here:
 
 ### Phase 1D — Authorization
 
+**Status:** Implemented in commit `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`. Production rollout is not approved.
+
+The commit adds `GET /api/v1/permissions`, the `RequirePermission` decorator, `PermissionGuard`, `PermissionsService`, and `PermissionsController`. The OpenAPI operationId is `listPermissions`.
+
 **Files affected**
 
+- `apps/api/src/app.module.ts`
+- `apps/api/src/permissions/permission-metadata.fixture.ts`
+- `apps/api/src/permissions/permission.guard.test.ts`
 - `apps/api/src/permissions/permission.guard.ts`
 - `apps/api/src/permissions/permissions.controller.ts`
-- `apps/api/src/auth/access-token.guard.ts`
+- `apps/api/src/permissions/permissions.dto.ts`
+- `apps/api/src/permissions/permissions.module.ts`
+- `apps/api/src/permissions/permissions.service.test.ts`
+- `apps/api/src/permissions/permissions.service.ts`
+- `apps/api/src/permissions/require-permission.decorator.test.ts`
+- `apps/api/src/permissions/require-permission.decorator.ts`
 - `apps/api/test/permissions.e2e-spec.ts`
+- `packages/api-client/openapi.json`
+- `packages/api-client/src/generated/index.ts`
+- `packages/api-client/src/generated/sdk.gen.ts`
+- `packages/api-client/src/generated/types.gen.ts`
+
+`access-token.guard.ts` is not modified by this commit.
 
 **Database changes**
 
-- Reads `role_permissions`. Does not add keys.
+- `PermissionsService.list` reads `permissions`, `roles`, and `role_permissions`. It does not add keys.
 
 **API changes**
 
-- `GET /api/v1/permissions` requires effective `security.manage`.
-- The body lists confirmed keys only. A role with no row for a key omits that key.
-- No Booking, Spare Space, Destination, Cut-off, or DOC Task product route is added.
+- `GET /api/v1/permissions` uses `AccessTokenGuard` and then `PermissionGuard`. It requires effective `security.manage`.
+- The body lists confirmed keys only. A role with no row for a key omits that key. A permission with no returned effect stays in the list with `effects: []`.
+- Returned effects are `manage`, `view`, or `deny`. The response does not contain `missing`, `null`, or a `deny` substituted for a missing cell.
+- No Booking API, Spare Space API, Role-Permission Administration UI, or role-permission mutation endpoint is added. No Destination, Cut-off, or DOC Task product route is added.
 
 **Security requirements**
 
 - The access-token guard from Core has already rejected a missing or inactive user.
-- The permission guard loads effects from the database for the caller's current role.
+- `PermissionGuard` reads `request.auth.permissions`. It does not query the database. The access-token path evaluated those values with the existing `effectivePermission` function. The guard checks them with the existing `allows` function.
+- A missing authentication context returns HTTP 401 `{ statusCode: 401, message: "Unauthorized" }`.
+- Missing or empty permission metadata returns HTTP 403 `{ statusCode: 403, message: "Forbidden" }`. Method metadata overrides controller metadata.
+- A missing permission, a missing effect, `deny`, or `view` when the endpoint requires `manage` returns the same HTTP 403 body.
+- `PermissionsService.list` calculates each effect with `effectivePermission`. It does not hardcode the permission matrix.
 - Super Admin evaluation follows section 3.1 of the technical design: direct cells win, inherited grants fill only an empty Super Admin cell, and another role's `deny` does not cancel a Super Admin grant.
-- A confirmed `deny` on a shipped check returns `403`.
 - A missing row is not written and is not returned as allow or deny.
 - Product modules must not import this guard for Booking or Spare Space during Phase 1.
 
@@ -273,6 +296,26 @@ Approved decisions implemented here:
 - Booking and Spare Space remain data in the registry, not product guards.
 
 ### Phase 1E — Testing and acceptance
+
+**Status:** ACCEPTED WITH LIMITATIONS. Commit `dcc11be5b373e04916c1b97e5ed302656274edd1` adds the G5 test `authorizes the next request with the changed role on the same access token` to `apps/api/test/users.e2e-spec.ts`. Production rollout is not approved. Push and merge are not part of this acceptance. CI has not verified this commit because it has not been pushed and no pull request is open.
+
+Local verification on 2 December 2026:
+
+| Check | Result |
+|-------|--------|
+| API suite | 20 files, 138 passed, 0 failed, 0 skipped |
+| API client suite | 2 files, 4 passed |
+| G5 same-access-token role-change test | Passed inside the API suite |
+| Typecheck | Passed |
+| Lint | Passed |
+| API build | Passed |
+| Web build | Passed |
+| OpenAPI generation run twice | Passed, with identical output and no API client diff |
+
+Limitations:
+
+- Automated secret-leakage assertions do not cover every log and audit path. A future change that logs a request body can expose a password, access token, or refresh token without an assertion that fails the suite.
+- CI has not verified commit `dcc11be5b373e04916c1b97e5ed302656274edd1`.
 
 **Files affected**
 
@@ -372,16 +415,17 @@ These remain unresolved:
 2. Phase 1B.2B-Core is committed as `76e742267bc6750007c26f4c3b8ef7c9c599fbe8`.
 3. Phase 1B.2B-Abuse Protection Stages 1–6 are committed as `e003a989a68b37105a0f598f27217ae2e3f9c91c`. Production rollout is not approved.
 4. Phase 1C user management is committed as `1935551e6c4da1cc83d60e56d9a6923f1a1891d0`, `046272b4303af578f42ea218a4423ffee09678d6`, `4a19bbfe8d3c6a588840511c27a46c74b1ab88ca`, and `31df0805dfb6d87f2acd5d27fe6e9fdcf51c2169`.
-5. Phase 1D authorization beyond the active-user check and the user-management guard remains the next implementation scope.
-6. Phase 1E acceptance, including the existing health suite, remains after Phase 1D.
+5. The 2 December 2026 documentation reconciliation of Phase 1B and Phase 1C is committed as `335cb552d81d6af8a82605a7872777f35cc44c13`.
+6. Phase 1D centralized authorization is committed as `de3d053668c2dce8ee9e563cfbca8f75bd7d055f`.
+7. Phase 1E acceptance, including the existing health suite and the G5 test, is committed as `dcc11be5b373e04916c1b97e5ed302656274edd1`. It is accepted with limitations. CI has not verified that commit. Production rollout is not approved.
 
 ## 6. Files in this alignment
 
 | File | Action |
 |------|--------|
 | `docs/architecture/phase-1-authentication-policy.md` | Records the committed Core policy and the committed Abuse Protection behavior, including deployment inputs. Production rollout stays unapproved. |
-| `docs/architecture/phase-1-implementation-plan.md` | Records committed Phase 1B and Phase 1C work, and the remaining Phase 1D and Phase 1E sequence. |
-| `docs/architecture/phase-1-technical-design.md` | Records the same approved decisions. Unresolved rows stay unresolved. |
+| `docs/architecture/phase-1-implementation-plan.md` | Records committed Phase 1B, Phase 1C, and Phase 1D work, and the Phase 1E acceptance with limitations. |
+| `docs/architecture/phase-1-technical-design.md` | Records the same approved decisions and the implemented permission inspection route. Unresolved rows stay unresolved. |
 | `docs/requirements/permission-matrix.md` | Not modified. |
 
 Phase 0 and both existing migrations were not modified. No new migration was added.
