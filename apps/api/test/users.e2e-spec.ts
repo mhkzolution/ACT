@@ -364,6 +364,37 @@ describe("user listing and role catalog", () => {
     expect(invalid.body).toEqual(INVALID);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ version: 4 });
   });
+
+  it("authorizes the next request with the changed role on the same access token", async () => {
+    const password = "users-password-value";
+    const target = await createUser(prisma, "role-next-request", "ADMIN", "active", password);
+    createdEmails.push(target.email);
+    await redis.del(abuseIpKey("127.0.0.1"));
+    const targetToken = await login(app, target.email, password);
+    const before = await request(app.getHttpServer())
+      .get("/api/v1/users")
+      .set("Authorization", `Bearer ${targetToken}`);
+    expect(before.status).toBe(200);
+
+    const changed = await request(app.getHttpServer())
+      .put(`/api/v1/users/${target.id}/role`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: "CS", version: 1 });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({ role: "CS", version: 2, status: "active" });
+
+    const after = await request(app.getHttpServer())
+      .get("/api/v1/users")
+      .set("Authorization", `Bearer ${targetToken}`);
+    expect(after.status).toBe(403);
+    expect(after.body).toEqual(FORBIDDEN);
+    const stored = await prisma.user.findUniqueOrThrow({
+      where: { id: target.id },
+      include: { role: true },
+    });
+    expect(stored.version).toBe(2);
+    expect(stored.role.code).toBe("CS");
+  });
 });
 
 async function login(app: NestExpressApplication, email: string, password: string): Promise<string> {
