@@ -115,12 +115,83 @@ export class UsersService {
       throw error;
     }
   }
+
+  async setStatus(
+    actorUserId: string,
+    id: string,
+    version: number,
+    status: "active" | "inactive",
+  ): Promise<UserRecord> {
+    const action = status === "active" ? "user.activate" : "user.deactivate";
+    return this.prisma.$transaction(async (tx) => {
+      await lockedUser(tx, id, version);
+      if (status === "inactive") {
+        await tx.refreshToken.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      const user = await tx.user.update({
+        where: { id },
+        data: { status, version: { increment: 1 } },
+        include: { role: true },
+      });
+      await writeAudit(tx, actorUserId, action, user.id);
+      return toUserRecord(user);
+    });
+  }
+
+  async changeRole(actorUserId: string, id: string, version: number, roleCode: string): Promise<UserRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockedUser(tx, id, version);
+      const role = await tx.role.findUniqueOrThrow({ where: { code: roleCode } });
+      const user = await tx.user.update({
+        where: { id },
+        data: { roleId: role.id, version: { increment: 1 } },
+        include: { role: true },
+      });
+      await writeAudit(tx, actorUserId, "user.role", user.id);
+      return toUserRecord(user);
+    });
+  }
 }
 
 async function lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
   await tx.$queryRaw`
     SELECT id FROM users WHERE id = CAST(${userId} AS uuid) FOR UPDATE
   `;
+}
+
+async function lockedUser(
+  tx: Prisma.TransactionClient,
+  id: string,
+  version: number,
+): Promise<{ id: string }> {
+  await lockUser(tx, id);
+  const existing = await tx.user.findUnique({ where: { id } });
+  if (!existing) {
+    throw new NotFoundException({ statusCode: 404, message: "User not found" });
+  }
+  if (existing.version !== version) {
+    throw new ConflictException({ statusCode: 409, message: "Version conflict" });
+  }
+  return existing;
+}
+
+function writeAudit(
+  tx: Prisma.TransactionClient,
+  actorUserId: string,
+  action: string,
+  targetId: string,
+): Promise<unknown> {
+  return tx.securityAuditEvent.create({
+    data: {
+      actorUserId,
+      action,
+      targetType: "user",
+      targetId,
+    },
+  });
 }
 
 function isUniqueViolation(error: unknown): boolean {

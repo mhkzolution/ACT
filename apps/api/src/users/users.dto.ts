@@ -56,6 +56,19 @@ export class CreateUserDto {
   role!: "SUPER_ADMIN" | "ADMIN" | "CS" | "DOC";
 }
 
+export class UserVersionDto {
+  @ApiProperty({ example: 1 })
+  version!: number;
+}
+
+export class ChangeUserRoleDto {
+  @ApiProperty({ enum: ["SUPER_ADMIN", "ADMIN", "CS", "DOC"] })
+  role!: "SUPER_ADMIN" | "ADMIN" | "CS" | "DOC";
+
+  @ApiProperty({ example: 1 })
+  version!: number;
+}
+
 export class UpdateUserDto {
   @ApiProperty({ example: "new@act.local" })
   email!: string;

@@ -1,4 +1,17 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiConflictResponse,
@@ -11,7 +24,16 @@ import {
 } from "@nestjs/swagger";
 import { z } from "zod";
 import { AccessTokenGuard, type AuthenticatedRequest } from "../auth/access-token.guard";
-import { CreateUserDto, RoleRecordDto, UpdateUserDto, UserErrorDto, UserListDto, UserRecordDto } from "./users.dto";
+import {
+  ChangeUserRoleDto,
+  CreateUserDto,
+  RoleRecordDto,
+  UpdateUserDto,
+  UserErrorDto,
+  UserListDto,
+  UserRecordDto,
+  UserVersionDto,
+} from "./users.dto";
 import { UsersManageGuard } from "./users-manage.guard";
 import { UsersService } from "./users.service";
 
@@ -27,6 +49,15 @@ const updateSchema = z.object({
 });
 
 const userIdSchema = z.string().uuid();
+
+const versionSchema = z.object({
+  version: z.number().int().min(1),
+});
+
+const roleChangeSchema = z.object({
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "CS", "DOC"]),
+  version: z.number().int().min(1),
+});
 
 const listSchema = z.object({
   page: z.coerce.number().int().min(1),
@@ -98,6 +129,60 @@ export class UsersController {
       throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
     }
     return this.users.updateEmail(request.auth.user.id, parsedId.data, parsed.data.email, parsed.data.version);
+  }
+
+  @Post("users/:id/activate")
+  @HttpCode(200)
+  @ApiOperation({ operationId: "activateUser" })
+  @ApiOkResponse({ type: UserRecordDto })
+  activate(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: UserVersionDto,
+  ): Promise<UserRecordDto> {
+    return this.changeStatus(request, id, body, "active");
+  }
+
+  @Post("users/:id/deactivate")
+  @HttpCode(200)
+  @ApiOperation({ operationId: "deactivateUser" })
+  @ApiOkResponse({ type: UserRecordDto })
+  deactivate(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: UserVersionDto,
+  ): Promise<UserRecordDto> {
+    return this.changeStatus(request, id, body, "inactive");
+  }
+
+  @Put("users/:id/role")
+  @ApiOperation({ operationId: "changeUserRole" })
+  @ApiOkResponse({ type: UserRecordDto })
+  changeRole(
+    @Req() request: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: ChangeUserRoleDto,
+  ): Promise<UserRecordDto> {
+    const parsedId = userIdSchema.safeParse(id);
+    const parsed = roleChangeSchema.safeParse(body);
+    if (!parsedId.success || !parsed.success || !request.auth) {
+      throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
+    }
+    return this.users.changeRole(request.auth.user.id, parsedId.data, parsed.data.version, parsed.data.role);
+  }
+
+  private changeStatus(
+    request: AuthenticatedRequest,
+    id: string,
+    body: UserVersionDto,
+    status: "active" | "inactive",
+  ): Promise<UserRecordDto> {
+    const parsedId = userIdSchema.safeParse(id);
+    const parsed = versionSchema.safeParse(body);
+    if (!parsedId.success || !parsed.success || !request.auth) {
+      throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
+    }
+    return this.users.setStatus(request.auth.user.id, parsedId.data, parsed.data.version, status);
   }
 }
 

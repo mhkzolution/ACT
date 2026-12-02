@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abuseIpKey } from "../src/auth/abuse-redis";
 import { LOGIN_SLEEPER } from "../src/auth/login-sleeper";
 import { hashPassword } from "../src/auth/password-hasher";
+import { hashRefreshToken } from "../src/auth/refresh-token";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/configure-app";
 import { PrismaService } from "../src/prisma/prisma.service";
@@ -267,6 +268,101 @@ describe("user listing and role catalog", () => {
     const finalUser = await prisma.user.findUniqueOrThrow({ where: { id: original.id } });
     expect(finalUser.version).toBe(3);
     expect(await prisma.securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(2);
+  });
+
+  it("deactivates and activates a user without leaking tokens", async () => {
+    const password = "users-password-value";
+    const user = await createUser(prisma, "lifecycle", "CS", "active", password);
+    const other = await createUser(prisma, "other-session", "DOC", "active", password);
+    createdEmails.push(user.email, other.email);
+    await redis.del(abuseIpKey("127.0.0.1"));
+    const session = await request(app.getHttpServer()).post("/api/v1/auth/login").send({ email: user.email, password });
+    const otherSession = await request(app.getHttpServer()).post("/api/v1/auth/login").send({ email: other.email, password });
+    expect(session.status).toBe(200);
+    const denied = await request(app.getHttpServer())
+      .post(`/api/v1/users/${user.id}/deactivate`)
+      .set("Authorization", `Bearer ${csToken}`)
+      .send({ version: 1 });
+    expect(denied.status).toBe(403);
+    const stale = await request(app.getHttpServer())
+      .post(`/api/v1/users/${user.id}/deactivate`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ version: 9 });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toEqual(VERSION_CONFLICT);
+    expect(
+      await prisma.refreshToken.findUniqueOrThrow({
+        where: { tokenHash: hashRefreshToken(session.body.refreshToken as string) },
+      }),
+    ).toMatchObject({ revokedAt: null });
+    expect(await prisma.securityAuditEvent.count({ where: { targetId: user.id, action: "user.deactivate" } })).toBe(0);
+
+    const deactivated = await request(app.getHttpServer())
+      .post(`/api/v1/users/${user.id}/deactivate`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ version: 1 });
+    expect(deactivated.status).toBe(200);
+    expect(deactivated.body).toMatchObject({ status: "inactive", version: 2, role: "CS" });
+    expect(JSON.stringify(deactivated.body)).not.toContain("passwordHash");
+    expect(JSON.stringify(deactivated.body)).not.toContain(session.body.refreshToken);
+    const revoked = await prisma.refreshToken.findUniqueOrThrow({
+      where: { tokenHash: hashRefreshToken(session.body.refreshToken as string) },
+    });
+    expect(revoked.revokedAt).not.toBeNull();
+    const kept = await prisma.refreshToken.findUniqueOrThrow({
+      where: { tokenHash: hashRefreshToken(otherSession.body.refreshToken as string) },
+    });
+    expect(kept.revokedAt).toBeNull();
+    const deactivateAudits = await prisma.securityAuditEvent.findMany({
+      where: { targetId: user.id, action: "user.deactivate" },
+    });
+    expect(deactivateAudits).toHaveLength(1);
+    expect(deactivateAudits[0]).toMatchObject({ actorUserId: adminId, targetType: "user" });
+    expect(JSON.stringify(deactivateAudits)).not.toContain(password);
+
+    const missing = await request(app.getHttpServer())
+      .post("/api/v1/users/00000000-0000-4000-8000-000000000099/activate")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ version: 1 });
+    expect(missing.status).toBe(404);
+    expect(missing.body).toEqual(NOT_FOUND);
+    const activated = await request(app.getHttpServer())
+      .post(`/api/v1/users/${user.id}/activate`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ version: 2 });
+    expect(activated.status).toBe(200);
+    expect(activated.body).toMatchObject({ status: "active", version: 3 });
+    expect(
+      (
+        await prisma.refreshToken.findUniqueOrThrow({
+          where: { tokenHash: hashRefreshToken(session.body.refreshToken as string) },
+        })
+      ).revokedAt,
+    ).not.toBeNull();
+    expect(await prisma.securityAuditEvent.count({ where: { targetId: user.id, action: "user.activate" } })).toBe(1);
+
+    const changed = await request(app.getHttpServer())
+      .put(`/api/v1/users/${user.id}/role`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: "DOC", version: 3 });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({ role: "DOC", version: 4, status: "active" });
+    expect(kept.revokedAt).toBeNull();
+    expect(
+      (
+        await prisma.refreshToken.findUniqueOrThrow({
+          where: { tokenHash: hashRefreshToken(otherSession.body.refreshToken as string) },
+        })
+      ).revokedAt,
+    ).toBeNull();
+    expect(await prisma.securityAuditEvent.count({ where: { targetId: user.id, action: "user.role" } })).toBe(1);
+    const invalid = await request(app.getHttpServer())
+      .put(`/api/v1/users/${user.id}/role`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ role: "NOPE", version: 4 });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body).toEqual(INVALID);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ version: 4 });
   });
 });
 
