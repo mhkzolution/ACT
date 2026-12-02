@@ -533,6 +533,53 @@
           "users"
         ]
       }
+    },
+    "/api/v1/permissions": {
+      "get": {
+        "operationId": "listPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "permissions"
+        ]
+      }
     }
   },
   "info": {
@@ -940,6 +987,72 @@
         "required": [
           "role",
           "version"
+        ]
+      },
+      "PermissionEffectDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "SUPER_ADMIN",
+              "ADMIN",
+              "CS",
+              "DOC"
+            ]
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "manage",
+              "view",
+              "deny"
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "effect"
+        ]
+      },
+      "PermissionEntryDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionEffectDto"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "resource",
+          "action",
+          "effects"
+        ]
+      },
+      "PermissionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionEntryDto"
+            }
+          }
+        },
+        "required": [
+          "permissions"
         ]
       }
     }

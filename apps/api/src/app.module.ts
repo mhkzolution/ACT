@@ -3,6 +3,7 @@ import { LoggerModule } from "nestjs-pino";
 import { AbuseRedisModule } from "./auth/abuse-redis.module";
 import { AuthModule } from "./auth/auth.module";
 import { HealthModule } from "./health/health.module";
+import { PermissionsModule } from "./permissions/permissions.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { UsersModule } from "./users/users.module";
 
@@ -65,6 +66,7 @@ export const redactPaths = [
     AbuseRedisModule,
     AuthModule,
     UsersModule,
+    PermissionsModule,
   ],
 })
 export class AppModule {}

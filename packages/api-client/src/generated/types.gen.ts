@@ -107,6 +107,22 @@ export type ChangeUserRoleDto = {
     version: number;
 };
 
+export type PermissionEffectDto = {
+    role: 'SUPER_ADMIN' | 'ADMIN' | 'CS' | 'DOC';
+    effect: 'manage' | 'view' | 'deny';
+};
+
+export type PermissionEntryDto = {
+    key: string;
+    resource: string;
+    action: string;
+    effects: Array<PermissionEffectDto>;
+};
+
+export type PermissionsResponseDto = {
+    permissions: Array<PermissionEntryDto>;
+};
+
 export type GetHealthData = {
     body?: never;
     path?: never;
@@ -318,3 +334,23 @@ export type ChangeUserRoleResponses = {
 };
 
 export type ChangeUserRoleResponse = ChangeUserRoleResponses[keyof ChangeUserRoleResponses];
+
+export type ListPermissionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/permissions';
+};
+
+export type ListPermissionsErrors = {
+    401: UserErrorDto;
+    403: UserErrorDto;
+};
+
+export type ListPermissionsError = ListPermissionsErrors[keyof ListPermissionsErrors];
+
+export type ListPermissionsResponses = {
+    200: PermissionsResponseDto;
+};
+
+export type ListPermissionsResponse = ListPermissionsResponses[keyof ListPermissionsResponses];
