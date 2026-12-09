@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActivateUserData, ActivateUserResponses, ChangeUserRoleData, ChangeUserRoleResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeactivateUserData, DeactivateUserResponses, GetHealthData, GetHealthResponses, GetSessionData, GetSessionResponses, ListPermissionsData, ListPermissionsErrors, ListPermissionsResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, RefreshSessionData, RefreshSessionResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { ActivateUserData, ActivateUserResponses, CancelActualBookingData, CancelActualBookingResponses, CancelFreightBookingData, CancelFreightBookingResponses, CancelSpareBookingData, CancelSpareBookingErrors, CancelSpareBookingResponses, ChangeMonthlyPoolAgreedQuantityData, ChangeMonthlyPoolAgreedQuantityErrors, ChangeMonthlyPoolAgreedQuantityResponses, ChangeUserRoleData, ChangeUserRoleResponses, ConfirmSpareBookingData, ConfirmSpareBookingErrors, ConfirmSpareBookingResponses, CreateActualBookingData, CreateActualBookingResponses, CreateCarrierData, CreateCarrierErrors, CreateCarrierResponses, CreateConsigneeData, CreateConsigneeResponses, CreateContactData, CreateContactResponses, CreateCustomerData, CreateCustomerResponses, CreateDestinationData, CreateDestinationErrors, CreateDestinationResponses, CreateFreightBookingData, CreateFreightBookingResponses, CreateMonthlyPoolData, CreateMonthlyPoolErrors, CreateMonthlyPoolReferenceData, CreateMonthlyPoolReferenceResponses, CreateMonthlyPoolResponses, CreateShipperData, CreateShipperResponses, CreateSpareBookingData, CreateSpareBookingErrors, CreateSpareBookingResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateVesselData, CreateVesselErrors, CreateVesselResponses, CreateVoyageCutoffData, CreateVoyageCutoffResponses, CreateVoyageData, CreateVoyageErrors, CreateVoyageResponses, DeactivateUserData, DeactivateUserResponses, DeleteCutoffData, DeleteCutoffResponses, DeleteMonthlyPoolData, DeleteMonthlyPoolResponses, EditConsigneeCodeData, EditConsigneeCodeResponses, EditCustomerCodeData, EditCustomerCodeResponses, EditDestinationCodeData, EditDestinationCodeResponses, EditShipperCodeData, EditShipperCodeResponses, GetActualBookingData, GetActualBookingResponses, GetAllocationHistoryData, GetAllocationHistoryErrors, GetCarrierData, GetCarrierErrors, GetCarrierResponses, GetConsigneeData, GetConsigneeResponses, GetContactData, GetContactResponses, GetCustomerData, GetCustomerResponses, GetCutoffData, GetCutoffHistoryData, GetCutoffHistoryResponses, GetCutoffResponses, GetDestinationData, GetDestinationErrors, GetDestinationResponses, GetDocTaskData, GetDocTaskResponses, GetFreightBookingData, GetFreightBookingHistoryData, GetFreightBookingHistoryResponses, GetFreightBookingResponses, GetHealthData, GetHealthResponses, GetMonthlyPoolData, GetMonthlyPoolErrors, GetMonthlyPoolHistoryData, GetMonthlyPoolHistoryErrors, GetMonthlyPoolHistoryResponses, GetMonthlyPoolResponses, GetSessionData, GetSessionResponses, GetShipperData, GetShipperResponses, GetSpareBookingData, GetSpareBookingErrors, GetSpareBookingHistoryData, GetSpareBookingHistoryErrors, GetSpareBookingResponses, GetVesselData, GetVesselErrors, GetVesselResponses, GetVoyageData, GetVoyageErrors, GetVoyageResponses, InactivateCarrierData, InactivateCarrierResponses, InactivateConsigneeData, InactivateConsigneeResponses, InactivateContactData, InactivateContactResponses, InactivateCustomerData, InactivateCustomerResponses, InactivateDestinationData, InactivateDestinationResponses, InactivateShipperData, InactivateShipperResponses, InactivateVesselData, InactivateVesselResponses, InactivateVoyageData, InactivateVoyageResponses, LinkActualBookingData, LinkActualBookingResponses, ListCarrierHistoryData, ListCarrierHistoryErrors, ListCarrierHistoryResponses, ListCarriersData, ListCarriersErrors, ListCarriersResponses, ListConsigneeHistoryData, ListConsigneeHistoryResponses, ListConsigneesData, ListConsigneesResponses, ListContactHistoryData, ListContactHistoryResponses, ListContactsData, ListContactsResponses, ListCustomerHistoryData, ListCustomerHistoryResponses, ListCustomersData, ListCustomersResponses, ListDeletedVoyageCutoffsData, ListDeletedVoyageCutoffsResponses, ListDestinationHistoryData, ListDestinationHistoryResponses, ListDestinationsData, ListDestinationsErrors, ListDestinationsResponses, ListEligibleAllocationsData, ListEligibleAllocationsResponses, ListFreightBookingsData, ListFreightBookingsResponses, ListFreightBookingTasksData, ListFreightBookingTasksResponses, ListMonthlyPoolReferencesData, ListMonthlyPoolReferencesResponses, ListMonthlyPoolsData, ListMonthlyPoolsErrors, ListMonthlyPoolsResponses, ListPermissionsData, ListPermissionsErrors, ListPermissionsResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListShipperHistoryData, ListShipperHistoryResponses, ListShippersData, ListShippersResponses, ListSpareBookingsData, ListSpareBookingsErrors, ListSpareBookingsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, ListVesselHistoryData, ListVesselHistoryErrors, ListVesselHistoryResponses, ListVesselsData, ListVesselsErrors, ListVesselsResponses, ListVoyageCutoffsData, ListVoyageCutoffsResponses, ListVoyageHistoryData, ListVoyageHistoryErrors, ListVoyageHistoryResponses, ListVoyagesData, ListVoyagesErrors, ListVoyagesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, PreviewCarrierInactivationData, PreviewCarrierInactivationErrors, PreviewCarrierInactivationResponses, PreviewConsigneeInactivationData, PreviewConsigneeInactivationResponses, PreviewContactInactivationData, PreviewContactInactivationResponses, PreviewCustomerInactivationData, PreviewCustomerInactivationResponses, PreviewDestinationInactivationData, PreviewDestinationInactivationResponses, PreviewShipperInactivationData, PreviewShipperInactivationResponses, PreviewVesselInactivationData, PreviewVesselInactivationErrors, PreviewVesselInactivationResponses, ReactivateCarrierData, ReactivateCarrierResponses, ReactivateConsigneeData, ReactivateConsigneeResponses, ReactivateContactData, ReactivateContactResponses, ReactivateCustomerData, ReactivateCustomerResponses, ReactivateDestinationData, ReactivateDestinationResponses, ReactivateShipperData, ReactivateShipperResponses, ReactivateVesselData, ReactivateVesselResponses, ReactivateVoyageData, ReactivateVoyageResponses, ReduceActualBookingQuantityData, ReduceActualBookingQuantityResponses, RefreshSessionData, RefreshSessionResponses, ReleaseAllocationData, ReleaseAllocationErrors, ReleaseAllocationResponses, ReplaceVoyageAllocationsData, ReplaceVoyageAllocationsResponses, ReserveSpareBookingData, ReserveSpareBookingErrors, ReserveSpareBookingResponses, UpdateActualBookingData, UpdateActualBookingResponses, UpdateCarrierData, UpdateCarrierResponses, UpdateConsigneeData, UpdateConsigneeResponses, UpdateContactData, UpdateContactResponses, UpdateCustomerData, UpdateCustomerResponses, UpdateCutoffData, UpdateCutoffResponses, UpdateDestinationData, UpdateDestinationResponses, UpdateDocTaskData, UpdateDocTaskResponses, UpdateFreightBookingData, UpdateFreightBookingResponses, UpdateShipperData, UpdateShipperResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateVesselData, UpdateVesselResponses, UpdateVoyageData, UpdateVoyageErrors, UpdateVoyageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -97,5 +97,221 @@ export const changeUserRole = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+export const listDestinations = <ThrowOnError extends boolean = false>(options?: Options<ListDestinationsData, ThrowOnError>): RequestResult<ListDestinationsResponses, ListDestinationsErrors, ThrowOnError> => (options?.client ?? client).get<ListDestinationsResponses, ListDestinationsErrors, ThrowOnError>({ url: '/api/v1/destinations', ...options });
+
+export const createDestination = <ThrowOnError extends boolean = false>(options?: Options<CreateDestinationData, ThrowOnError>): RequestResult<CreateDestinationResponses, CreateDestinationErrors, ThrowOnError> => (options?.client ?? client).post<CreateDestinationResponses, CreateDestinationErrors, ThrowOnError>({ url: '/api/v1/destinations', ...options });
+
+export const getDestination = <ThrowOnError extends boolean = false>(options: Options<GetDestinationData, ThrowOnError>): RequestResult<GetDestinationResponses, GetDestinationErrors, ThrowOnError> => (options.client ?? client).get<GetDestinationResponses, GetDestinationErrors, ThrowOnError>({ url: '/api/v1/destinations/{id}', ...options });
+
+export const updateDestination = <ThrowOnError extends boolean = false>(options: Options<UpdateDestinationData, ThrowOnError>): RequestResult<UpdateDestinationResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateDestinationResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}', ...options });
+
+export const editDestinationCode = <ThrowOnError extends boolean = false>(options: Options<EditDestinationCodeData, ThrowOnError>): RequestResult<EditDestinationCodeResponses, unknown, ThrowOnError> => (options.client ?? client).post<EditDestinationCodeResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/code', ...options });
+
+export const previewDestinationInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewDestinationInactivationData, ThrowOnError>): RequestResult<PreviewDestinationInactivationResponses, unknown, ThrowOnError> => (options.client ?? client).get<PreviewDestinationInactivationResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/inactivation-preview', ...options });
+
+export const inactivateDestination = <ThrowOnError extends boolean = false>(options: Options<InactivateDestinationData, ThrowOnError>): RequestResult<InactivateDestinationResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateDestinationResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/inactivate', ...options });
+
+export const reactivateDestination = <ThrowOnError extends boolean = false>(options: Options<ReactivateDestinationData, ThrowOnError>): RequestResult<ReactivateDestinationResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateDestinationResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/reactivate', ...options });
+
+export const listDestinationHistory = <ThrowOnError extends boolean = false>(options: Options<ListDestinationHistoryData, ThrowOnError>): RequestResult<ListDestinationHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListDestinationHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/history', ...options });
+
+export const listMonthlyPoolReferences = <ThrowOnError extends boolean = false>(options: Options<ListMonthlyPoolReferencesData, ThrowOnError>): RequestResult<ListMonthlyPoolReferencesResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListMonthlyPoolReferencesResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/monthly-pool-references', ...options });
+
+export const createMonthlyPoolReference = <ThrowOnError extends boolean = false>(options: Options<CreateMonthlyPoolReferenceData, ThrowOnError>): RequestResult<CreateMonthlyPoolReferenceResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateMonthlyPoolReferenceResponses, unknown, ThrowOnError>({ url: '/api/v1/destinations/{id}/monthly-pool-references', ...options });
+
+export const listCustomers = <ThrowOnError extends boolean = false>(options?: Options<ListCustomersData, ThrowOnError>): RequestResult<ListCustomersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListCustomersResponses, unknown, ThrowOnError>({ url: '/api/v1/customers', ...options });
+
+export const createCustomer = <ThrowOnError extends boolean = false>(options?: Options<CreateCustomerData, ThrowOnError>): RequestResult<CreateCustomerResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateCustomerResponses, unknown, ThrowOnError>({ url: '/api/v1/customers', ...options });
+
+export const getCustomer = <ThrowOnError extends boolean = false>(options: Options<GetCustomerData, ThrowOnError>): RequestResult<GetCustomerResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCustomerResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}', ...options });
+
+export const updateCustomer = <ThrowOnError extends boolean = false>(options: Options<UpdateCustomerData, ThrowOnError>): RequestResult<UpdateCustomerResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateCustomerResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}', ...options });
+
+export const editCustomerCode = <ThrowOnError extends boolean = false>(options: Options<EditCustomerCodeData, ThrowOnError>): RequestResult<EditCustomerCodeResponses, unknown, ThrowOnError> => (options.client ?? client).post<EditCustomerCodeResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}/code', ...options });
+
+export const previewCustomerInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewCustomerInactivationData, ThrowOnError>): RequestResult<PreviewCustomerInactivationResponses, unknown, ThrowOnError> => (options.client ?? client).get<PreviewCustomerInactivationResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}/inactivation-preview', ...options });
+
+export const inactivateCustomer = <ThrowOnError extends boolean = false>(options: Options<InactivateCustomerData, ThrowOnError>): RequestResult<InactivateCustomerResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateCustomerResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}/inactivate', ...options });
+
+export const reactivateCustomer = <ThrowOnError extends boolean = false>(options: Options<ReactivateCustomerData, ThrowOnError>): RequestResult<ReactivateCustomerResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateCustomerResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}/reactivate', ...options });
+
+export const listCustomerHistory = <ThrowOnError extends boolean = false>(options: Options<ListCustomerHistoryData, ThrowOnError>): RequestResult<ListCustomerHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListCustomerHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/customers/{id}/history', ...options });
+
+export const listShippers = <ThrowOnError extends boolean = false>(options?: Options<ListShippersData, ThrowOnError>): RequestResult<ListShippersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListShippersResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers', ...options });
+
+export const createShipper = <ThrowOnError extends boolean = false>(options?: Options<CreateShipperData, ThrowOnError>): RequestResult<CreateShipperResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateShipperResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers', ...options });
+
+export const getShipper = <ThrowOnError extends boolean = false>(options: Options<GetShipperData, ThrowOnError>): RequestResult<GetShipperResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetShipperResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}', ...options });
+
+export const updateShipper = <ThrowOnError extends boolean = false>(options: Options<UpdateShipperData, ThrowOnError>): RequestResult<UpdateShipperResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateShipperResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}', ...options });
+
+export const editShipperCode = <ThrowOnError extends boolean = false>(options: Options<EditShipperCodeData, ThrowOnError>): RequestResult<EditShipperCodeResponses, unknown, ThrowOnError> => (options.client ?? client).post<EditShipperCodeResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}/code', ...options });
+
+export const previewShipperInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewShipperInactivationData, ThrowOnError>): RequestResult<PreviewShipperInactivationResponses, unknown, ThrowOnError> => (options.client ?? client).get<PreviewShipperInactivationResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}/inactivation-preview', ...options });
+
+export const inactivateShipper = <ThrowOnError extends boolean = false>(options: Options<InactivateShipperData, ThrowOnError>): RequestResult<InactivateShipperResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateShipperResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}/inactivate', ...options });
+
+export const reactivateShipper = <ThrowOnError extends boolean = false>(options: Options<ReactivateShipperData, ThrowOnError>): RequestResult<ReactivateShipperResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateShipperResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}/reactivate', ...options });
+
+export const listShipperHistory = <ThrowOnError extends boolean = false>(options: Options<ListShipperHistoryData, ThrowOnError>): RequestResult<ListShipperHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListShipperHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/shippers/{id}/history', ...options });
+
+export const listConsignees = <ThrowOnError extends boolean = false>(options?: Options<ListConsigneesData, ThrowOnError>): RequestResult<ListConsigneesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListConsigneesResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees', ...options });
+
+export const createConsignee = <ThrowOnError extends boolean = false>(options?: Options<CreateConsigneeData, ThrowOnError>): RequestResult<CreateConsigneeResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateConsigneeResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees', ...options });
+
+export const getConsignee = <ThrowOnError extends boolean = false>(options: Options<GetConsigneeData, ThrowOnError>): RequestResult<GetConsigneeResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetConsigneeResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}', ...options });
+
+export const updateConsignee = <ThrowOnError extends boolean = false>(options: Options<UpdateConsigneeData, ThrowOnError>): RequestResult<UpdateConsigneeResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateConsigneeResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}', ...options });
+
+export const editConsigneeCode = <ThrowOnError extends boolean = false>(options: Options<EditConsigneeCodeData, ThrowOnError>): RequestResult<EditConsigneeCodeResponses, unknown, ThrowOnError> => (options.client ?? client).post<EditConsigneeCodeResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}/code', ...options });
+
+export const previewConsigneeInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewConsigneeInactivationData, ThrowOnError>): RequestResult<PreviewConsigneeInactivationResponses, unknown, ThrowOnError> => (options.client ?? client).get<PreviewConsigneeInactivationResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}/inactivation-preview', ...options });
+
+export const inactivateConsignee = <ThrowOnError extends boolean = false>(options: Options<InactivateConsigneeData, ThrowOnError>): RequestResult<InactivateConsigneeResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateConsigneeResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}/inactivate', ...options });
+
+export const reactivateConsignee = <ThrowOnError extends boolean = false>(options: Options<ReactivateConsigneeData, ThrowOnError>): RequestResult<ReactivateConsigneeResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateConsigneeResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}/reactivate', ...options });
+
+export const listConsigneeHistory = <ThrowOnError extends boolean = false>(options: Options<ListConsigneeHistoryData, ThrowOnError>): RequestResult<ListConsigneeHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListConsigneeHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/consignees/{id}/history', ...options });
+
+export const listContacts = <ThrowOnError extends boolean = false>(options?: Options<ListContactsData, ThrowOnError>): RequestResult<ListContactsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListContactsResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts', ...options });
+
+export const createContact = <ThrowOnError extends boolean = false>(options?: Options<CreateContactData, ThrowOnError>): RequestResult<CreateContactResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateContactResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts', ...options });
+
+export const getContact = <ThrowOnError extends boolean = false>(options: Options<GetContactData, ThrowOnError>): RequestResult<GetContactResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetContactResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts/{id}', ...options });
+
+export const updateContact = <ThrowOnError extends boolean = false>(options: Options<UpdateContactData, ThrowOnError>): RequestResult<UpdateContactResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateContactResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts/{id}', ...options });
+
+export const previewContactInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewContactInactivationData, ThrowOnError>): RequestResult<PreviewContactInactivationResponses, unknown, ThrowOnError> => (options.client ?? client).get<PreviewContactInactivationResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts/{id}/inactivation-preview', ...options });
+
+export const inactivateContact = <ThrowOnError extends boolean = false>(options: Options<InactivateContactData, ThrowOnError>): RequestResult<InactivateContactResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateContactResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts/{id}/inactivate', ...options });
+
+export const reactivateContact = <ThrowOnError extends boolean = false>(options: Options<ReactivateContactData, ThrowOnError>): RequestResult<ReactivateContactResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateContactResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts/{id}/reactivate', ...options });
+
+export const listContactHistory = <ThrowOnError extends boolean = false>(options: Options<ListContactHistoryData, ThrowOnError>): RequestResult<ListContactHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListContactHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/contacts/{id}/history', ...options });
+
+export const listFreightBookings = <ThrowOnError extends boolean = false>(options?: Options<ListFreightBookingsData, ThrowOnError>): RequestResult<ListFreightBookingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListFreightBookingsResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings', ...options });
+
+export const createFreightBooking = <ThrowOnError extends boolean = false>(options?: Options<CreateFreightBookingData, ThrowOnError>): RequestResult<CreateFreightBookingResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateFreightBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings', ...options });
+
+export const getFreightBooking = <ThrowOnError extends boolean = false>(options: Options<GetFreightBookingData, ThrowOnError>): RequestResult<GetFreightBookingResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetFreightBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings/{id}', ...options });
+
+export const updateFreightBooking = <ThrowOnError extends boolean = false>(options: Options<UpdateFreightBookingData, ThrowOnError>): RequestResult<UpdateFreightBookingResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateFreightBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings/{id}', ...options });
+
+export const cancelFreightBooking = <ThrowOnError extends boolean = false>(options: Options<CancelFreightBookingData, ThrowOnError>): RequestResult<CancelFreightBookingResponses, unknown, ThrowOnError> => (options.client ?? client).post<CancelFreightBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings/{id}/cancel', ...options });
+
+export const getFreightBookingHistory = <ThrowOnError extends boolean = false>(options: Options<GetFreightBookingHistoryData, ThrowOnError>): RequestResult<GetFreightBookingHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetFreightBookingHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings/{id}/history', ...options });
+
+export const listFreightBookingTasks = <ThrowOnError extends boolean = false>(options: Options<ListFreightBookingTasksData, ThrowOnError>): RequestResult<ListFreightBookingTasksResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListFreightBookingTasksResponses, unknown, ThrowOnError>({ url: '/api/v1/freight-bookings/{id}/tasks', ...options });
+
+export const getDocTask = <ThrowOnError extends boolean = false>(options: Options<GetDocTaskData, ThrowOnError>): RequestResult<GetDocTaskResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetDocTaskResponses, unknown, ThrowOnError>({ url: '/api/v1/doc-tasks/{id}', ...options });
+
+export const updateDocTask = <ThrowOnError extends boolean = false>(options: Options<UpdateDocTaskData, ThrowOnError>): RequestResult<UpdateDocTaskResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateDocTaskResponses, unknown, ThrowOnError>({ url: '/api/v1/doc-tasks/{id}', ...options });
+
+export const listVoyageCutoffs = <ThrowOnError extends boolean = false>(options: Options<ListVoyageCutoffsData, ThrowOnError>): RequestResult<ListVoyageCutoffsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListVoyageCutoffsResponses, unknown, ThrowOnError>({ url: '/api/v1/voyages/{voyageId}/cut-offs', ...options });
+
+export const createVoyageCutoff = <ThrowOnError extends boolean = false>(options: Options<CreateVoyageCutoffData, ThrowOnError>): RequestResult<CreateVoyageCutoffResponses, unknown, ThrowOnError> => (options.client ?? client).post<CreateVoyageCutoffResponses, unknown, ThrowOnError>({ url: '/api/v1/voyages/{voyageId}/cut-offs', ...options });
+
+export const listDeletedVoyageCutoffs = <ThrowOnError extends boolean = false>(options: Options<ListDeletedVoyageCutoffsData, ThrowOnError>): RequestResult<ListDeletedVoyageCutoffsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListDeletedVoyageCutoffsResponses, unknown, ThrowOnError>({ url: '/api/v1/voyages/{voyageId}/cut-offs/deleted', ...options });
+
+export const getCutoff = <ThrowOnError extends boolean = false>(options: Options<GetCutoffData, ThrowOnError>): RequestResult<GetCutoffResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCutoffResponses, unknown, ThrowOnError>({ url: '/api/v1/cut-offs/{id}', ...options });
+
+export const updateCutoff = <ThrowOnError extends boolean = false>(options: Options<UpdateCutoffData, ThrowOnError>): RequestResult<UpdateCutoffResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateCutoffResponses, unknown, ThrowOnError>({ url: '/api/v1/cut-offs/{id}', ...options });
+
+export const getCutoffHistory = <ThrowOnError extends boolean = false>(options: Options<GetCutoffHistoryData, ThrowOnError>): RequestResult<GetCutoffHistoryResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetCutoffHistoryResponses, unknown, ThrowOnError>({ url: '/api/v1/cut-offs/{id}/history', ...options });
+
+export const deleteCutoff = <ThrowOnError extends boolean = false>(options: Options<DeleteCutoffData, ThrowOnError>): RequestResult<DeleteCutoffResponses, unknown, ThrowOnError> => (options.client ?? client).post<DeleteCutoffResponses, unknown, ThrowOnError>({ url: '/api/v1/cut-offs/{id}/delete', ...options });
+
+export const listCarriers = <ThrowOnError extends boolean = false>(options?: Options<ListCarriersData, ThrowOnError>): RequestResult<ListCarriersResponses, ListCarriersErrors, ThrowOnError> => (options?.client ?? client).get<ListCarriersResponses, ListCarriersErrors, ThrowOnError>({ url: '/api/v1/carriers', ...options });
+
+export const createCarrier = <ThrowOnError extends boolean = false>(options?: Options<CreateCarrierData, ThrowOnError>): RequestResult<CreateCarrierResponses, CreateCarrierErrors, ThrowOnError> => (options?.client ?? client).post<CreateCarrierResponses, CreateCarrierErrors, ThrowOnError>({ url: '/api/v1/carriers', ...options });
+
+export const getCarrier = <ThrowOnError extends boolean = false>(options: Options<GetCarrierData, ThrowOnError>): RequestResult<GetCarrierResponses, GetCarrierErrors, ThrowOnError> => (options.client ?? client).get<GetCarrierResponses, GetCarrierErrors, ThrowOnError>({ url: '/api/v1/carriers/{id}', ...options });
+
+export const updateCarrier = <ThrowOnError extends boolean = false>(options: Options<UpdateCarrierData, ThrowOnError>): RequestResult<UpdateCarrierResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateCarrierResponses, unknown, ThrowOnError>({ url: '/api/v1/carriers/{id}', ...options });
+
+export const previewCarrierInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewCarrierInactivationData, ThrowOnError>): RequestResult<PreviewCarrierInactivationResponses, PreviewCarrierInactivationErrors, ThrowOnError> => (options.client ?? client).get<PreviewCarrierInactivationResponses, PreviewCarrierInactivationErrors, ThrowOnError>({ url: '/api/v1/carriers/{id}/inactivation-preview', ...options });
+
+export const inactivateCarrier = <ThrowOnError extends boolean = false>(options: Options<InactivateCarrierData, ThrowOnError>): RequestResult<InactivateCarrierResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateCarrierResponses, unknown, ThrowOnError>({ url: '/api/v1/carriers/{id}/inactivate', ...options });
+
+export const reactivateCarrier = <ThrowOnError extends boolean = false>(options: Options<ReactivateCarrierData, ThrowOnError>): RequestResult<ReactivateCarrierResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateCarrierResponses, unknown, ThrowOnError>({ url: '/api/v1/carriers/{id}/reactivate', ...options });
+
+export const listCarrierHistory = <ThrowOnError extends boolean = false>(options: Options<ListCarrierHistoryData, ThrowOnError>): RequestResult<ListCarrierHistoryResponses, ListCarrierHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListCarrierHistoryResponses, ListCarrierHistoryErrors, ThrowOnError>({ url: '/api/v1/carriers/{id}/history', ...options });
+
+export const listVessels = <ThrowOnError extends boolean = false>(options?: Options<ListVesselsData, ThrowOnError>): RequestResult<ListVesselsResponses, ListVesselsErrors, ThrowOnError> => (options?.client ?? client).get<ListVesselsResponses, ListVesselsErrors, ThrowOnError>({ url: '/api/v1/vessels', ...options });
+
+export const createVessel = <ThrowOnError extends boolean = false>(options?: Options<CreateVesselData, ThrowOnError>): RequestResult<CreateVesselResponses, CreateVesselErrors, ThrowOnError> => (options?.client ?? client).post<CreateVesselResponses, CreateVesselErrors, ThrowOnError>({ url: '/api/v1/vessels', ...options });
+
+export const getVessel = <ThrowOnError extends boolean = false>(options: Options<GetVesselData, ThrowOnError>): RequestResult<GetVesselResponses, GetVesselErrors, ThrowOnError> => (options.client ?? client).get<GetVesselResponses, GetVesselErrors, ThrowOnError>({ url: '/api/v1/vessels/{id}', ...options });
+
+export const updateVessel = <ThrowOnError extends boolean = false>(options: Options<UpdateVesselData, ThrowOnError>): RequestResult<UpdateVesselResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateVesselResponses, unknown, ThrowOnError>({ url: '/api/v1/vessels/{id}', ...options });
+
+export const previewVesselInactivation = <ThrowOnError extends boolean = false>(options: Options<PreviewVesselInactivationData, ThrowOnError>): RequestResult<PreviewVesselInactivationResponses, PreviewVesselInactivationErrors, ThrowOnError> => (options.client ?? client).get<PreviewVesselInactivationResponses, PreviewVesselInactivationErrors, ThrowOnError>({ url: '/api/v1/vessels/{id}/inactivation-preview', ...options });
+
+export const inactivateVessel = <ThrowOnError extends boolean = false>(options: Options<InactivateVesselData, ThrowOnError>): RequestResult<InactivateVesselResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateVesselResponses, unknown, ThrowOnError>({ url: '/api/v1/vessels/{id}/inactivate', ...options });
+
+export const reactivateVessel = <ThrowOnError extends boolean = false>(options: Options<ReactivateVesselData, ThrowOnError>): RequestResult<ReactivateVesselResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateVesselResponses, unknown, ThrowOnError>({ url: '/api/v1/vessels/{id}/reactivate', ...options });
+
+export const listVesselHistory = <ThrowOnError extends boolean = false>(options: Options<ListVesselHistoryData, ThrowOnError>): RequestResult<ListVesselHistoryResponses, ListVesselHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListVesselHistoryResponses, ListVesselHistoryErrors, ThrowOnError>({ url: '/api/v1/vessels/{id}/history', ...options });
+
+export const listVoyages = <ThrowOnError extends boolean = false>(options?: Options<ListVoyagesData, ThrowOnError>): RequestResult<ListVoyagesResponses, ListVoyagesErrors, ThrowOnError> => (options?.client ?? client).get<ListVoyagesResponses, ListVoyagesErrors, ThrowOnError>({ url: '/api/v1/voyages', ...options });
+
+export const createVoyage = <ThrowOnError extends boolean = false>(options?: Options<CreateVoyageData, ThrowOnError>): RequestResult<CreateVoyageResponses, CreateVoyageErrors, ThrowOnError> => (options?.client ?? client).post<CreateVoyageResponses, CreateVoyageErrors, ThrowOnError>({ url: '/api/v1/voyages', ...options });
+
+export const getVoyage = <ThrowOnError extends boolean = false>(options: Options<GetVoyageData, ThrowOnError>): RequestResult<GetVoyageResponses, GetVoyageErrors, ThrowOnError> => (options.client ?? client).get<GetVoyageResponses, GetVoyageErrors, ThrowOnError>({ url: '/api/v1/voyages/{id}', ...options });
+
+export const updateVoyage = <ThrowOnError extends boolean = false>(options: Options<UpdateVoyageData, ThrowOnError>): RequestResult<UpdateVoyageResponses, UpdateVoyageErrors, ThrowOnError> => (options.client ?? client).patch<UpdateVoyageResponses, UpdateVoyageErrors, ThrowOnError>({ url: '/api/v1/voyages/{id}', ...options });
+
+export const replaceVoyageAllocations = <ThrowOnError extends boolean = false>(options: Options<ReplaceVoyageAllocationsData, ThrowOnError>): RequestResult<ReplaceVoyageAllocationsResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReplaceVoyageAllocationsResponses, unknown, ThrowOnError>({ url: '/api/v1/voyages/{id}/replacement', ...options });
+
+export const inactivateVoyage = <ThrowOnError extends boolean = false>(options: Options<InactivateVoyageData, ThrowOnError>): RequestResult<InactivateVoyageResponses, unknown, ThrowOnError> => (options.client ?? client).post<InactivateVoyageResponses, unknown, ThrowOnError>({ url: '/api/v1/voyages/{id}/inactivate', ...options });
+
+export const reactivateVoyage = <ThrowOnError extends boolean = false>(options: Options<ReactivateVoyageData, ThrowOnError>): RequestResult<ReactivateVoyageResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReactivateVoyageResponses, unknown, ThrowOnError>({ url: '/api/v1/voyages/{id}/reactivate', ...options });
+
+export const listVoyageHistory = <ThrowOnError extends boolean = false>(options: Options<ListVoyageHistoryData, ThrowOnError>): RequestResult<ListVoyageHistoryResponses, ListVoyageHistoryErrors, ThrowOnError> => (options.client ?? client).get<ListVoyageHistoryResponses, ListVoyageHistoryErrors, ThrowOnError>({ url: '/api/v1/voyages/{id}/history', ...options });
+
+export const listMonthlyPools = <ThrowOnError extends boolean = false>(options?: Options<ListMonthlyPoolsData, ThrowOnError>): RequestResult<ListMonthlyPoolsResponses, ListMonthlyPoolsErrors, ThrowOnError> => (options?.client ?? client).get<ListMonthlyPoolsResponses, ListMonthlyPoolsErrors, ThrowOnError>({ url: '/api/v1/monthly-pools', ...options });
+
+export const createMonthlyPool = <ThrowOnError extends boolean = false>(options?: Options<CreateMonthlyPoolData, ThrowOnError>): RequestResult<CreateMonthlyPoolResponses, CreateMonthlyPoolErrors, ThrowOnError> => (options?.client ?? client).post<CreateMonthlyPoolResponses, CreateMonthlyPoolErrors, ThrowOnError>({ url: '/api/v1/monthly-pools', ...options });
+
+export const getMonthlyPoolHistory = <ThrowOnError extends boolean = false>(options: Options<GetMonthlyPoolHistoryData, ThrowOnError>): RequestResult<GetMonthlyPoolHistoryResponses, GetMonthlyPoolHistoryErrors, ThrowOnError> => (options.client ?? client).get<GetMonthlyPoolHistoryResponses, GetMonthlyPoolHistoryErrors, ThrowOnError>({ url: '/api/v1/monthly-pools/{id}/history', ...options });
+
+export const deleteMonthlyPool = <ThrowOnError extends boolean = false>(options: Options<DeleteMonthlyPoolData, ThrowOnError>): RequestResult<DeleteMonthlyPoolResponses, unknown, ThrowOnError> => (options.client ?? client).delete<DeleteMonthlyPoolResponses, unknown, ThrowOnError>({ url: '/api/v1/monthly-pools/{id}', ...options });
+
+export const getMonthlyPool = <ThrowOnError extends boolean = false>(options: Options<GetMonthlyPoolData, ThrowOnError>): RequestResult<GetMonthlyPoolResponses, GetMonthlyPoolErrors, ThrowOnError> => (options.client ?? client).get<GetMonthlyPoolResponses, GetMonthlyPoolErrors, ThrowOnError>({ url: '/api/v1/monthly-pools/{id}', ...options });
+
+export const changeMonthlyPoolAgreedQuantity = <ThrowOnError extends boolean = false>(options: Options<ChangeMonthlyPoolAgreedQuantityData, ThrowOnError>): RequestResult<ChangeMonthlyPoolAgreedQuantityResponses, ChangeMonthlyPoolAgreedQuantityErrors, ThrowOnError> => (options.client ?? client).post<ChangeMonthlyPoolAgreedQuantityResponses, ChangeMonthlyPoolAgreedQuantityErrors, ThrowOnError>({ url: '/api/v1/monthly-pools/{id}/agreed-quantity', ...options });
+
+export const listSpareBookings = <ThrowOnError extends boolean = false>(options?: Options<ListSpareBookingsData, ThrowOnError>): RequestResult<ListSpareBookingsResponses, ListSpareBookingsErrors, ThrowOnError> => (options?.client ?? client).get<ListSpareBookingsResponses, ListSpareBookingsErrors, ThrowOnError>({ url: '/api/v1/spare-bookings', ...options });
+
+export const createSpareBooking = <ThrowOnError extends boolean = false>(options?: Options<CreateSpareBookingData, ThrowOnError>): RequestResult<CreateSpareBookingResponses, CreateSpareBookingErrors, ThrowOnError> => (options?.client ?? client).post<CreateSpareBookingResponses, CreateSpareBookingErrors, ThrowOnError>({ url: '/api/v1/spare-bookings', ...options });
+
+export const reserveSpareBooking = <ThrowOnError extends boolean = false>(options: Options<ReserveSpareBookingData, ThrowOnError>): RequestResult<ReserveSpareBookingResponses, ReserveSpareBookingErrors, ThrowOnError> => (options.client ?? client).post<ReserveSpareBookingResponses, ReserveSpareBookingErrors, ThrowOnError>({ url: '/api/v1/spare-bookings/{id}/reserve', ...options });
+
+export const confirmSpareBooking = <ThrowOnError extends boolean = false>(options: Options<ConfirmSpareBookingData, ThrowOnError>): RequestResult<ConfirmSpareBookingResponses, ConfirmSpareBookingErrors, ThrowOnError> => (options.client ?? client).post<ConfirmSpareBookingResponses, ConfirmSpareBookingErrors, ThrowOnError>({ url: '/api/v1/spare-bookings/{id}/confirm', ...options });
+
+export const cancelSpareBooking = <ThrowOnError extends boolean = false>(options: Options<CancelSpareBookingData, ThrowOnError>): RequestResult<CancelSpareBookingResponses, CancelSpareBookingErrors, ThrowOnError> => (options.client ?? client).post<CancelSpareBookingResponses, CancelSpareBookingErrors, ThrowOnError>({ url: '/api/v1/spare-bookings/{id}/cancel', ...options });
+
+export const releaseAllocation = <ThrowOnError extends boolean = false>(options: Options<ReleaseAllocationData, ThrowOnError>): RequestResult<ReleaseAllocationResponses, ReleaseAllocationErrors, ThrowOnError> => (options.client ?? client).post<ReleaseAllocationResponses, ReleaseAllocationErrors, ThrowOnError>({ url: '/api/v1/allocations/{id}/release', ...options });
+
+export const getSpareBookingHistory = <ThrowOnError extends boolean = false>(options: Options<GetSpareBookingHistoryData, ThrowOnError>): RequestResult<unknown, GetSpareBookingHistoryErrors, ThrowOnError> => (options.client ?? client).get<unknown, GetSpareBookingHistoryErrors, ThrowOnError>({ url: '/api/v1/spare-bookings/{id}/history', ...options });
+
+export const getAllocationHistory = <ThrowOnError extends boolean = false>(options: Options<GetAllocationHistoryData, ThrowOnError>): RequestResult<unknown, GetAllocationHistoryErrors, ThrowOnError> => (options.client ?? client).get<unknown, GetAllocationHistoryErrors, ThrowOnError>({ url: '/api/v1/allocations/{id}/history', ...options });
+
+export const getSpareBooking = <ThrowOnError extends boolean = false>(options: Options<GetSpareBookingData, ThrowOnError>): RequestResult<GetSpareBookingResponses, GetSpareBookingErrors, ThrowOnError> => (options.client ?? client).get<GetSpareBookingResponses, GetSpareBookingErrors, ThrowOnError>({ url: '/api/v1/spare-bookings/{id}', ...options });
+
+export const createActualBooking = <ThrowOnError extends boolean = false>(options?: Options<CreateActualBookingData, ThrowOnError>): RequestResult<CreateActualBookingResponses, unknown, ThrowOnError> => (options?.client ?? client).post<CreateActualBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/actual-bookings', ...options });
+
+export const listEligibleAllocations = <ThrowOnError extends boolean = false>(options: Options<ListEligibleAllocationsData, ThrowOnError>): RequestResult<ListEligibleAllocationsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListEligibleAllocationsResponses, unknown, ThrowOnError>({ url: '/api/v1/actual-bookings/{id}/eligible-allocations', ...options });
+
+export const getActualBooking = <ThrowOnError extends boolean = false>(options: Options<GetActualBookingData, ThrowOnError>): RequestResult<GetActualBookingResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetActualBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/actual-bookings/{id}', ...options });
+
+export const updateActualBooking = <ThrowOnError extends boolean = false>(options: Options<UpdateActualBookingData, ThrowOnError>): RequestResult<UpdateActualBookingResponses, unknown, ThrowOnError> => (options.client ?? client).patch<UpdateActualBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/actual-bookings/{id}', ...options });
+
+export const linkActualBooking = <ThrowOnError extends boolean = false>(options: Options<LinkActualBookingData, ThrowOnError>): RequestResult<LinkActualBookingResponses, unknown, ThrowOnError> => (options.client ?? client).post<LinkActualBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/allocations/{id}/link', ...options });
+
+export const cancelActualBooking = <ThrowOnError extends boolean = false>(options: Options<CancelActualBookingData, ThrowOnError>): RequestResult<CancelActualBookingResponses, unknown, ThrowOnError> => (options.client ?? client).post<CancelActualBookingResponses, unknown, ThrowOnError>({ url: '/api/v1/actual-bookings/{id}/cancel', ...options });
+
+export const reduceActualBookingQuantity = <ThrowOnError extends boolean = false>(options: Options<ReduceActualBookingQuantityData, ThrowOnError>): RequestResult<ReduceActualBookingQuantityResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReduceActualBookingQuantityResponses, unknown, ThrowOnError>({ url: '/api/v1/actual-bookings/{id}/reduce', ...options });
 
 export const listPermissions = <ThrowOnError extends boolean = false>(options?: Options<ListPermissionsData, ThrowOnError>): RequestResult<ListPermissionsResponses, ListPermissionsErrors, ThrowOnError> => (options?.client ?? client).get<ListPermissionsResponses, ListPermissionsErrors, ThrowOnError>({ url: '/api/v1/permissions', ...options });

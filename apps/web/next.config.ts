@@ -8,6 +8,7 @@ config({
 });
 
 const nextConfig: NextConfig = {
+  distDir: process.env.ACT_NEXT_DIST_DIR ?? ".next",
   transpilePackages: ["@act/shared", "@act/api-client"],
 };
 

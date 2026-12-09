@@ -5,6 +5,15 @@ import { AuthModule } from "./auth/auth.module";
 import { HealthModule } from "./health/health.module";
 import { PermissionsModule } from "./permissions/permissions.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { CarriersModule } from "./carriers/carriers.module";
+import { VesselsModule } from "./vessels/vessels.module";
+import { VoyagesModule } from "./voyages/voyages.module";
+import { MonthlyPoolsModule } from "./spare-space/monthly-pools.module";
+import { SpareBookingsModule } from "./spare-space/spare-bookings.module";
+import { DestinationsModule } from "./destinations/destinations.module";
+import { CutoffsModule } from "./cut-offs/cut-offs.module";
+import { FreightBookingsModule } from "./freight-bookings/freight-bookings.module";
+import { PartiesModule } from "./parties/parties.module";
 import { UsersModule } from "./users/users.module";
 
 export const redactPaths = [
@@ -66,6 +75,15 @@ export const redactPaths = [
     AbuseRedisModule,
     AuthModule,
     UsersModule,
+    DestinationsModule,
+    PartiesModule,
+    FreightBookingsModule,
+    CutoffsModule,
+    CarriersModule,
+    VesselsModule,
+    VoyagesModule,
+    MonthlyPoolsModule,
+    SpareBookingsModule,
     PermissionsModule,
   ],
 })

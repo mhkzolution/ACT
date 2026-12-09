@@ -107,6 +107,537 @@ export type ChangeUserRoleDto = {
     version: number;
 };
 
+export type DestinationRecordDto = {
+    id: string;
+    code: string;
+    name: string;
+    country: string;
+    portCode?: {
+        [key: string]: unknown;
+    } | null;
+    portName?: {
+        [key: string]: unknown;
+    } | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CodeCapacityWarningDto = {
+    /**
+     * Unreserved Destination Code numbers still available. Present only when fewer than 1,000 remain.
+     */
+    remaining: number;
+};
+
+export type DestinationListDto = {
+    items: Array<DestinationRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+    codeCapacityWarning?: CodeCapacityWarningDto;
+};
+
+export type DestinationErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type DestinationCreatedDto = {
+    id: string;
+    code: string;
+    name: string;
+    country: string;
+    portCode?: {
+        [key: string]: unknown;
+    } | null;
+    portName?: {
+        [key: string]: unknown;
+    } | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    codeCapacityWarning?: CodeCapacityWarningDto;
+};
+
+export type DestinationInactivationPreviewDto = {
+    monthlyPoolCount: number;
+};
+
+export type DestinationInactivationDto = {
+    id: string;
+    code: string;
+    name: string;
+    country: string;
+    portCode?: {
+        [key: string]: unknown;
+    } | null;
+    portName?: {
+        [key: string]: unknown;
+    } | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    monthlyPoolCount: number;
+};
+
+export type DestinationHistoryItemDto = {
+    id: string;
+    destinationId: string;
+    fieldName: string;
+    previousValue?: {
+        [key: string]: unknown;
+    } | null;
+    newValue?: {
+        [key: string]: unknown;
+    } | null;
+    actorUserId: string;
+    reason: string;
+    createdAt: string;
+};
+
+export type DestinationHistoryDto = {
+    items: Array<DestinationHistoryItemDto>;
+};
+
+export type MonthlyPoolReferenceDto = {
+    id: string;
+    destinationId: string;
+    status: 'active' | 'inactive';
+    destinationCode: string;
+    destinationName: string;
+    country: string;
+    portCode?: {
+        [key: string]: unknown;
+    } | null;
+    portName?: {
+        [key: string]: unknown;
+    } | null;
+    destinationStatus: 'active' | 'inactive';
+};
+
+export type MonthlyPoolReferenceListDto = {
+    items: Array<MonthlyPoolReferenceDto>;
+};
+
+export type PartyRecordDto = {
+    id: string;
+    code: string;
+    companyName: string;
+    taxId?: {
+        [key: string]: unknown;
+    } | null;
+    afdsCustomerCode?: {
+        [key: string]: unknown;
+    } | null;
+    address: string;
+    subDistrict: string;
+    district: string;
+    province: string;
+    postalCode: string;
+    country: string;
+    phone?: {
+        [key: string]: unknown;
+    } | null;
+    email?: {
+        [key: string]: unknown;
+    } | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    duplicateWarnings?: Array<string>;
+};
+
+export type PartyListDto = {
+    items: Array<PartyRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type PartyInactivationPreviewDto = {
+    /**
+     * False while reference categories remain undecided. No counts are invented.
+     */
+    categoriesDecided: boolean;
+    categories: Array<string>;
+};
+
+export type PartyHistoryDto = {
+    items: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type CarrierRecordDto = {
+    id: string;
+    code: string;
+    name: string;
+    scac?: {
+        [key: string]: unknown;
+    } | null;
+    contactName?: {
+        [key: string]: unknown;
+    } | null;
+    email?: {
+        [key: string]: unknown;
+    } | null;
+    phone?: {
+        [key: string]: unknown;
+    } | null;
+    address?: {
+        [key: string]: unknown;
+    } | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CarrierListDto = {
+    items: Array<CarrierRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type CarrierErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type CarrierInactivationPreviewDto = {
+    /**
+     * Active and inactive vessels that reference this carrier.
+     */
+    vesselCount: number;
+};
+
+export type CarrierInactivationDto = {
+    id: string;
+    code: string;
+    name: string;
+    scac?: {
+        [key: string]: unknown;
+    } | null;
+    contactName?: {
+        [key: string]: unknown;
+    } | null;
+    email?: {
+        [key: string]: unknown;
+    } | null;
+    phone?: {
+        [key: string]: unknown;
+    } | null;
+    address?: {
+        [key: string]: unknown;
+    } | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Active and inactive vessels that reference this carrier.
+     */
+    vesselCount: number;
+};
+
+export type CarrierHistoryItemDto = {
+    id: string;
+    carrierId: string;
+    fieldName: string;
+    previousValue?: {
+        [key: string]: unknown;
+    } | null;
+    newValue?: {
+        [key: string]: unknown;
+    } | null;
+    actorUserId: string;
+    reason: string;
+    createdAt: string;
+};
+
+export type CarrierHistoryDto = {
+    items: Array<CarrierHistoryItemDto>;
+};
+
+export type VesselCarrierDto = {
+    id: string;
+    code: string;
+    name: string;
+    status: 'active' | 'inactive';
+};
+
+export type VesselRecordDto = {
+    id: string;
+    code: string;
+    name: string;
+    carrier: VesselCarrierDto;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type VesselListDto = {
+    items: Array<VesselRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type VesselErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type VesselInactivationPreviewDto = {
+    /**
+     * Active and inactive voyages that reference this vessel.
+     */
+    voyageCount: number;
+};
+
+export type VesselInactivationDto = {
+    id: string;
+    code: string;
+    name: string;
+    carrier: VesselCarrierDto;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Active and inactive voyages that reference this vessel.
+     */
+    voyageCount: number;
+};
+
+export type VesselHistoryItemDto = {
+    id: string;
+    vesselId: string;
+    fieldName: string;
+    previousValue: string | null;
+    newValue: string | null;
+    actorUserId: string;
+    reason: string;
+    createdAt: string;
+};
+
+export type VesselHistoryDto = {
+    items: Array<VesselHistoryItemDto>;
+};
+
+export type VoyageCarrierDto = {
+    id: string;
+    code: string;
+    name: string;
+    status: 'active' | 'inactive';
+};
+
+export type VoyageVesselDto = {
+    id: string;
+    code: string;
+    name: string;
+    status: 'active' | 'inactive';
+    carrier: VoyageCarrierDto;
+};
+
+export type VoyageRecordDto = {
+    id: string;
+    voyageNumber: string;
+    vessel: VoyageVesselDto;
+    etd: string | null;
+    status: 'active' | 'inactive';
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type VoyageListDto = {
+    items: Array<VoyageRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type VoyageErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type VoyageHistoryItemDto = {
+    id: string;
+    voyageId: string;
+    fieldName: string;
+    previousValue: string | null;
+    newValue: string | null;
+    actorUserId: string;
+    reason: string;
+    createdAt: string;
+};
+
+export type VoyageHistoryDto = {
+    items: Array<VoyageHistoryItemDto>;
+};
+
+export type MonthlyPoolQuantityDto = {
+    containerType: '20GP' | '40DC' | '40HC';
+    agreedQuantity: number;
+    reservedQuantity: number;
+    confirmedQuantity: number;
+    availableQuantity: number;
+};
+
+export type MonthlyPoolRecordDto = {
+    id: string;
+    carrierId: string;
+    carrierCode: string;
+    carrierName: string;
+    destinationId: string;
+    destinationCode: string;
+    destinationName: string;
+    month: string;
+    version: number;
+    quantities: Array<MonthlyPoolQuantityDto>;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type MonthlyPoolListDto = {
+    items: Array<MonthlyPoolRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type MonthlyPoolErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type MonthlyPoolHistoryItemDto = {
+    id: string;
+    containerType: '20GP' | '40DC' | '40HC';
+    previousAgreed?: {
+        [key: string]: unknown;
+    } | null;
+    newAgreed: number;
+    actorUserId: string;
+    reason?: {
+        [key: string]: unknown;
+    } | null;
+    createdAt: string;
+};
+
+export type MonthlyPoolHistoryDto = {
+    items: Array<MonthlyPoolHistoryItemDto>;
+};
+
+export type SpareBookingAllocationDto = {
+    id: string;
+    voyageId: string;
+    voyageNumber: string;
+    etd?: {
+        [key: string]: unknown;
+    } | null;
+    actualBookingId?: {
+        [key: string]: unknown;
+    } | null;
+    containerType: string;
+    quantity: number;
+    status: string;
+};
+
+export type SpareBookingRecordDto = {
+    id: string;
+    monthlyPoolId?: {
+        [key: string]: unknown;
+    } | null;
+    destinationId?: {
+        [key: string]: unknown;
+    } | null;
+    destinationCode?: {
+        [key: string]: unknown;
+    } | null;
+    destinationName?: {
+        [key: string]: unknown;
+    } | null;
+    cancelledAt?: {
+        [key: string]: unknown;
+    } | null;
+    cancelReason?: {
+        [key: string]: unknown;
+    } | null;
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+    createdByUserId: string;
+    allocations: Array<SpareBookingAllocationDto>;
+};
+
+export type SpareBookingListDto = {
+    items: Array<SpareBookingRecordDto>;
+    page: number;
+    limit: number;
+    total: number;
+};
+
+export type SpareBookingErrorDto = {
+    statusCode: number;
+    message: string;
+};
+
+export type ReserveResultDto = {
+    spareBookingId: string;
+    monthlyPoolId: string;
+    destinationId: string;
+    allocations: Array<SpareBookingAllocationDto>;
+};
+
+export type ConfirmQuantityDto = {
+    containerType: string;
+    agreedQuantity: number;
+    reservedQuantity: number;
+    confirmedQuantity: number;
+    availableQuantity: number;
+};
+
+export type ConfirmResultDto = {
+    spareBookingId: string;
+    monthlyPoolId: string;
+    allocations: Array<SpareBookingAllocationDto>;
+    quantities: Array<ConfirmQuantityDto>;
+};
+
+export type CancelResultDto = {
+    spareBookingId: string;
+    monthlyPoolId?: {
+        [key: string]: unknown;
+    } | null;
+    cancelledAt: string;
+    cancelReason: string;
+    allocations: Array<SpareBookingAllocationDto>;
+    quantities: Array<ConfirmQuantityDto>;
+};
+
+export type ReleaseResultDto = {
+    id: string;
+    spareBookingId: string;
+    monthlyPoolId: string;
+    voyageId: string;
+    voyageNumber: string;
+    containerType: string;
+    quantity: number;
+    status: string;
+    releasedAt: string;
+    quantities: Array<ConfirmQuantityDto>;
+};
+
 export type PermissionEffectDto = {
     role: 'SUPER_ADMIN' | 'ADMIN' | 'CS' | 'DOC';
     effect: 'manage' | 'view' | 'deny';
@@ -334,6 +865,1706 @@ export type ChangeUserRoleResponses = {
 };
 
 export type ChangeUserRoleResponse = ChangeUserRoleResponses[keyof ChangeUserRoleResponses];
+
+export type ListDestinationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/destinations';
+};
+
+export type ListDestinationsErrors = {
+    401: DestinationErrorDto;
+    403: DestinationErrorDto;
+};
+
+export type ListDestinationsError = ListDestinationsErrors[keyof ListDestinationsErrors];
+
+export type ListDestinationsResponses = {
+    200: DestinationListDto;
+};
+
+export type ListDestinationsResponse = ListDestinationsResponses[keyof ListDestinationsResponses];
+
+export type CreateDestinationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/destinations';
+};
+
+export type CreateDestinationErrors = {
+    409: DestinationErrorDto;
+};
+
+export type CreateDestinationError = CreateDestinationErrors[keyof CreateDestinationErrors];
+
+export type CreateDestinationResponses = {
+    200: DestinationCreatedDto;
+};
+
+export type CreateDestinationResponse = CreateDestinationResponses[keyof CreateDestinationResponses];
+
+export type GetDestinationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}';
+};
+
+export type GetDestinationErrors = {
+    404: DestinationErrorDto;
+};
+
+export type GetDestinationError = GetDestinationErrors[keyof GetDestinationErrors];
+
+export type GetDestinationResponses = {
+    200: DestinationRecordDto;
+};
+
+export type GetDestinationResponse = GetDestinationResponses[keyof GetDestinationResponses];
+
+export type UpdateDestinationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}';
+};
+
+export type UpdateDestinationResponses = {
+    200: DestinationRecordDto;
+};
+
+export type UpdateDestinationResponse = UpdateDestinationResponses[keyof UpdateDestinationResponses];
+
+export type EditDestinationCodeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/code';
+};
+
+export type EditDestinationCodeResponses = {
+    200: DestinationRecordDto;
+};
+
+export type EditDestinationCodeResponse = EditDestinationCodeResponses[keyof EditDestinationCodeResponses];
+
+export type PreviewDestinationInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/inactivation-preview';
+};
+
+export type PreviewDestinationInactivationResponses = {
+    200: DestinationInactivationPreviewDto;
+};
+
+export type PreviewDestinationInactivationResponse = PreviewDestinationInactivationResponses[keyof PreviewDestinationInactivationResponses];
+
+export type InactivateDestinationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/inactivate';
+};
+
+export type InactivateDestinationResponses = {
+    200: DestinationInactivationDto;
+};
+
+export type InactivateDestinationResponse = InactivateDestinationResponses[keyof InactivateDestinationResponses];
+
+export type ReactivateDestinationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/reactivate';
+};
+
+export type ReactivateDestinationResponses = {
+    200: DestinationRecordDto;
+};
+
+export type ReactivateDestinationResponse = ReactivateDestinationResponses[keyof ReactivateDestinationResponses];
+
+export type ListDestinationHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/history';
+};
+
+export type ListDestinationHistoryResponses = {
+    200: DestinationHistoryDto;
+};
+
+export type ListDestinationHistoryResponse = ListDestinationHistoryResponses[keyof ListDestinationHistoryResponses];
+
+export type ListMonthlyPoolReferencesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/monthly-pool-references';
+};
+
+export type ListMonthlyPoolReferencesResponses = {
+    200: MonthlyPoolReferenceListDto;
+};
+
+export type ListMonthlyPoolReferencesResponse = ListMonthlyPoolReferencesResponses[keyof ListMonthlyPoolReferencesResponses];
+
+export type CreateMonthlyPoolReferenceData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/destinations/{id}/monthly-pool-references';
+};
+
+export type CreateMonthlyPoolReferenceResponses = {
+    200: MonthlyPoolReferenceDto;
+};
+
+export type CreateMonthlyPoolReferenceResponse = CreateMonthlyPoolReferenceResponses[keyof CreateMonthlyPoolReferenceResponses];
+
+export type ListCustomersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customers';
+};
+
+export type ListCustomersResponses = {
+    200: PartyListDto;
+};
+
+export type ListCustomersResponse = ListCustomersResponses[keyof ListCustomersResponses];
+
+export type CreateCustomerData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customers';
+};
+
+export type CreateCustomerResponses = {
+    200: PartyRecordDto;
+};
+
+export type CreateCustomerResponse = CreateCustomerResponses[keyof CreateCustomerResponses];
+
+export type GetCustomerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}';
+};
+
+export type GetCustomerResponses = {
+    200: PartyRecordDto;
+};
+
+export type GetCustomerResponse = GetCustomerResponses[keyof GetCustomerResponses];
+
+export type UpdateCustomerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}';
+};
+
+export type UpdateCustomerResponses = {
+    200: PartyRecordDto;
+};
+
+export type UpdateCustomerResponse = UpdateCustomerResponses[keyof UpdateCustomerResponses];
+
+export type EditCustomerCodeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/code';
+};
+
+export type EditCustomerCodeResponses = {
+    200: PartyRecordDto;
+};
+
+export type EditCustomerCodeResponse = EditCustomerCodeResponses[keyof EditCustomerCodeResponses];
+
+export type PreviewCustomerInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/inactivation-preview';
+};
+
+export type PreviewCustomerInactivationResponses = {
+    200: PartyInactivationPreviewDto;
+};
+
+export type PreviewCustomerInactivationResponse = PreviewCustomerInactivationResponses[keyof PreviewCustomerInactivationResponses];
+
+export type InactivateCustomerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/inactivate';
+};
+
+export type InactivateCustomerResponses = {
+    200: unknown;
+};
+
+export type ReactivateCustomerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/reactivate';
+};
+
+export type ReactivateCustomerResponses = {
+    200: unknown;
+};
+
+export type ListCustomerHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/history';
+};
+
+export type ListCustomerHistoryResponses = {
+    200: PartyHistoryDto;
+};
+
+export type ListCustomerHistoryResponse = ListCustomerHistoryResponses[keyof ListCustomerHistoryResponses];
+
+export type ListShippersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shippers';
+};
+
+export type ListShippersResponses = {
+    200: PartyListDto;
+};
+
+export type ListShippersResponse = ListShippersResponses[keyof ListShippersResponses];
+
+export type CreateShipperData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shippers';
+};
+
+export type CreateShipperResponses = {
+    200: unknown;
+};
+
+export type GetShipperData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}';
+};
+
+export type GetShipperResponses = {
+    200: PartyRecordDto;
+};
+
+export type GetShipperResponse = GetShipperResponses[keyof GetShipperResponses];
+
+export type UpdateShipperData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}';
+};
+
+export type UpdateShipperResponses = {
+    200: unknown;
+};
+
+export type EditShipperCodeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}/code';
+};
+
+export type EditShipperCodeResponses = {
+    200: unknown;
+};
+
+export type PreviewShipperInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}/inactivation-preview';
+};
+
+export type PreviewShipperInactivationResponses = {
+    200: PartyInactivationPreviewDto;
+};
+
+export type PreviewShipperInactivationResponse = PreviewShipperInactivationResponses[keyof PreviewShipperInactivationResponses];
+
+export type InactivateShipperData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}/inactivate';
+};
+
+export type InactivateShipperResponses = {
+    200: unknown;
+};
+
+export type ReactivateShipperData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}/reactivate';
+};
+
+export type ReactivateShipperResponses = {
+    200: unknown;
+};
+
+export type ListShipperHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shippers/{id}/history';
+};
+
+export type ListShipperHistoryResponses = {
+    200: PartyHistoryDto;
+};
+
+export type ListShipperHistoryResponse = ListShipperHistoryResponses[keyof ListShipperHistoryResponses];
+
+export type ListConsigneesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/consignees';
+};
+
+export type ListConsigneesResponses = {
+    200: PartyListDto;
+};
+
+export type ListConsigneesResponse = ListConsigneesResponses[keyof ListConsigneesResponses];
+
+export type CreateConsigneeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/consignees';
+};
+
+export type CreateConsigneeResponses = {
+    200: unknown;
+};
+
+export type GetConsigneeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}';
+};
+
+export type GetConsigneeResponses = {
+    200: PartyRecordDto;
+};
+
+export type GetConsigneeResponse = GetConsigneeResponses[keyof GetConsigneeResponses];
+
+export type UpdateConsigneeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}';
+};
+
+export type UpdateConsigneeResponses = {
+    200: unknown;
+};
+
+export type EditConsigneeCodeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}/code';
+};
+
+export type EditConsigneeCodeResponses = {
+    200: unknown;
+};
+
+export type PreviewConsigneeInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}/inactivation-preview';
+};
+
+export type PreviewConsigneeInactivationResponses = {
+    200: PartyInactivationPreviewDto;
+};
+
+export type PreviewConsigneeInactivationResponse = PreviewConsigneeInactivationResponses[keyof PreviewConsigneeInactivationResponses];
+
+export type InactivateConsigneeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}/inactivate';
+};
+
+export type InactivateConsigneeResponses = {
+    200: unknown;
+};
+
+export type ReactivateConsigneeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}/reactivate';
+};
+
+export type ReactivateConsigneeResponses = {
+    200: unknown;
+};
+
+export type ListConsigneeHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/consignees/{id}/history';
+};
+
+export type ListConsigneeHistoryResponses = {
+    200: PartyHistoryDto;
+};
+
+export type ListConsigneeHistoryResponse = ListConsigneeHistoryResponses[keyof ListConsigneeHistoryResponses];
+
+export type ListContactsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/contacts';
+};
+
+export type ListContactsResponses = {
+    200: unknown;
+};
+
+export type CreateContactData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/contacts';
+};
+
+export type CreateContactResponses = {
+    200: unknown;
+};
+
+export type GetContactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/contacts/{id}';
+};
+
+export type GetContactResponses = {
+    200: unknown;
+};
+
+export type UpdateContactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/contacts/{id}';
+};
+
+export type UpdateContactResponses = {
+    200: unknown;
+};
+
+export type PreviewContactInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/contacts/{id}/inactivation-preview';
+};
+
+export type PreviewContactInactivationResponses = {
+    200: PartyInactivationPreviewDto;
+};
+
+export type PreviewContactInactivationResponse = PreviewContactInactivationResponses[keyof PreviewContactInactivationResponses];
+
+export type InactivateContactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/contacts/{id}/inactivate';
+};
+
+export type InactivateContactResponses = {
+    200: unknown;
+};
+
+export type ReactivateContactData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/contacts/{id}/reactivate';
+};
+
+export type ReactivateContactResponses = {
+    200: unknown;
+};
+
+export type ListContactHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/contacts/{id}/history';
+};
+
+export type ListContactHistoryResponses = {
+    200: PartyHistoryDto;
+};
+
+export type ListContactHistoryResponse = ListContactHistoryResponses[keyof ListContactHistoryResponses];
+
+export type ListFreightBookingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/freight-bookings';
+};
+
+export type ListFreightBookingsResponses = {
+    200: unknown;
+};
+
+export type CreateFreightBookingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/freight-bookings';
+};
+
+export type CreateFreightBookingResponses = {
+    201: unknown;
+};
+
+export type GetFreightBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/freight-bookings/{id}';
+};
+
+export type GetFreightBookingResponses = {
+    200: unknown;
+};
+
+export type UpdateFreightBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/freight-bookings/{id}';
+};
+
+export type UpdateFreightBookingResponses = {
+    200: unknown;
+};
+
+export type CancelFreightBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/freight-bookings/{id}/cancel';
+};
+
+export type CancelFreightBookingResponses = {
+    200: unknown;
+};
+
+export type GetFreightBookingHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/freight-bookings/{id}/history';
+};
+
+export type GetFreightBookingHistoryResponses = {
+    200: unknown;
+};
+
+export type ListFreightBookingTasksData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/freight-bookings/{id}/tasks';
+};
+
+export type ListFreightBookingTasksResponses = {
+    200: unknown;
+};
+
+export type GetDocTaskData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/doc-tasks/{id}';
+};
+
+export type GetDocTaskResponses = {
+    200: unknown;
+};
+
+export type UpdateDocTaskData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/doc-tasks/{id}';
+};
+
+export type UpdateDocTaskResponses = {
+    200: unknown;
+};
+
+export type ListVoyageCutoffsData = {
+    body?: never;
+    path: {
+        voyageId: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{voyageId}/cut-offs';
+};
+
+export type ListVoyageCutoffsResponses = {
+    200: unknown;
+};
+
+export type CreateVoyageCutoffData = {
+    body?: never;
+    path: {
+        voyageId: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{voyageId}/cut-offs';
+};
+
+export type CreateVoyageCutoffResponses = {
+    201: unknown;
+};
+
+export type ListDeletedVoyageCutoffsData = {
+    body?: never;
+    path: {
+        voyageId: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{voyageId}/cut-offs/deleted';
+};
+
+export type ListDeletedVoyageCutoffsResponses = {
+    200: unknown;
+};
+
+export type GetCutoffData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cut-offs/{id}';
+};
+
+export type GetCutoffResponses = {
+    200: unknown;
+};
+
+export type UpdateCutoffData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cut-offs/{id}';
+};
+
+export type UpdateCutoffResponses = {
+    200: unknown;
+};
+
+export type GetCutoffHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cut-offs/{id}/history';
+};
+
+export type GetCutoffHistoryResponses = {
+    200: unknown;
+};
+
+export type DeleteCutoffData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cut-offs/{id}/delete';
+};
+
+export type DeleteCutoffResponses = {
+    200: unknown;
+};
+
+export type ListCarriersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/carriers';
+};
+
+export type ListCarriersErrors = {
+    401: CarrierErrorDto;
+    403: CarrierErrorDto;
+};
+
+export type ListCarriersError = ListCarriersErrors[keyof ListCarriersErrors];
+
+export type ListCarriersResponses = {
+    200: CarrierListDto;
+};
+
+export type ListCarriersResponse = ListCarriersResponses[keyof ListCarriersResponses];
+
+export type CreateCarrierData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/carriers';
+};
+
+export type CreateCarrierErrors = {
+    409: CarrierErrorDto;
+};
+
+export type CreateCarrierError = CreateCarrierErrors[keyof CreateCarrierErrors];
+
+export type CreateCarrierResponses = {
+    200: CarrierRecordDto;
+};
+
+export type CreateCarrierResponse = CreateCarrierResponses[keyof CreateCarrierResponses];
+
+export type GetCarrierData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/carriers/{id}';
+};
+
+export type GetCarrierErrors = {
+    404: CarrierErrorDto;
+};
+
+export type GetCarrierError = GetCarrierErrors[keyof GetCarrierErrors];
+
+export type GetCarrierResponses = {
+    200: CarrierRecordDto;
+};
+
+export type GetCarrierResponse = GetCarrierResponses[keyof GetCarrierResponses];
+
+export type UpdateCarrierData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/carriers/{id}';
+};
+
+export type UpdateCarrierResponses = {
+    200: CarrierRecordDto;
+};
+
+export type UpdateCarrierResponse = UpdateCarrierResponses[keyof UpdateCarrierResponses];
+
+export type PreviewCarrierInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/carriers/{id}/inactivation-preview';
+};
+
+export type PreviewCarrierInactivationErrors = {
+    404: CarrierErrorDto;
+};
+
+export type PreviewCarrierInactivationError = PreviewCarrierInactivationErrors[keyof PreviewCarrierInactivationErrors];
+
+export type PreviewCarrierInactivationResponses = {
+    200: CarrierInactivationPreviewDto;
+};
+
+export type PreviewCarrierInactivationResponse = PreviewCarrierInactivationResponses[keyof PreviewCarrierInactivationResponses];
+
+export type InactivateCarrierData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/carriers/{id}/inactivate';
+};
+
+export type InactivateCarrierResponses = {
+    200: CarrierInactivationDto;
+};
+
+export type InactivateCarrierResponse = InactivateCarrierResponses[keyof InactivateCarrierResponses];
+
+export type ReactivateCarrierData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/carriers/{id}/reactivate';
+};
+
+export type ReactivateCarrierResponses = {
+    200: CarrierRecordDto;
+};
+
+export type ReactivateCarrierResponse = ReactivateCarrierResponses[keyof ReactivateCarrierResponses];
+
+export type ListCarrierHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/carriers/{id}/history';
+};
+
+export type ListCarrierHistoryErrors = {
+    403: CarrierErrorDto;
+};
+
+export type ListCarrierHistoryError = ListCarrierHistoryErrors[keyof ListCarrierHistoryErrors];
+
+export type ListCarrierHistoryResponses = {
+    200: CarrierHistoryDto;
+};
+
+export type ListCarrierHistoryResponse = ListCarrierHistoryResponses[keyof ListCarrierHistoryResponses];
+
+export type ListVesselsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vessels';
+};
+
+export type ListVesselsErrors = {
+    401: VesselErrorDto;
+    403: VesselErrorDto;
+};
+
+export type ListVesselsError = ListVesselsErrors[keyof ListVesselsErrors];
+
+export type ListVesselsResponses = {
+    200: VesselListDto;
+};
+
+export type ListVesselsResponse = ListVesselsResponses[keyof ListVesselsResponses];
+
+export type CreateVesselData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/vessels';
+};
+
+export type CreateVesselErrors = {
+    409: VesselErrorDto;
+};
+
+export type CreateVesselError = CreateVesselErrors[keyof CreateVesselErrors];
+
+export type CreateVesselResponses = {
+    200: VesselRecordDto;
+};
+
+export type CreateVesselResponse = CreateVesselResponses[keyof CreateVesselResponses];
+
+export type GetVesselData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vessels/{id}';
+};
+
+export type GetVesselErrors = {
+    404: VesselErrorDto;
+};
+
+export type GetVesselError = GetVesselErrors[keyof GetVesselErrors];
+
+export type GetVesselResponses = {
+    200: VesselRecordDto;
+};
+
+export type GetVesselResponse = GetVesselResponses[keyof GetVesselResponses];
+
+export type UpdateVesselData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vessels/{id}';
+};
+
+export type UpdateVesselResponses = {
+    200: VesselRecordDto;
+};
+
+export type UpdateVesselResponse = UpdateVesselResponses[keyof UpdateVesselResponses];
+
+export type PreviewVesselInactivationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vessels/{id}/inactivation-preview';
+};
+
+export type PreviewVesselInactivationErrors = {
+    404: VesselErrorDto;
+};
+
+export type PreviewVesselInactivationError = PreviewVesselInactivationErrors[keyof PreviewVesselInactivationErrors];
+
+export type PreviewVesselInactivationResponses = {
+    200: VesselInactivationPreviewDto;
+};
+
+export type PreviewVesselInactivationResponse = PreviewVesselInactivationResponses[keyof PreviewVesselInactivationResponses];
+
+export type InactivateVesselData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vessels/{id}/inactivate';
+};
+
+export type InactivateVesselResponses = {
+    200: VesselInactivationDto;
+};
+
+export type InactivateVesselResponse = InactivateVesselResponses[keyof InactivateVesselResponses];
+
+export type ReactivateVesselData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vessels/{id}/reactivate';
+};
+
+export type ReactivateVesselResponses = {
+    200: VesselRecordDto;
+};
+
+export type ReactivateVesselResponse = ReactivateVesselResponses[keyof ReactivateVesselResponses];
+
+export type ListVesselHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/vessels/{id}/history';
+};
+
+export type ListVesselHistoryErrors = {
+    403: VesselErrorDto;
+};
+
+export type ListVesselHistoryError = ListVesselHistoryErrors[keyof ListVesselHistoryErrors];
+
+export type ListVesselHistoryResponses = {
+    200: VesselHistoryDto;
+};
+
+export type ListVesselHistoryResponse = ListVesselHistoryResponses[keyof ListVesselHistoryResponses];
+
+export type ListVoyagesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/voyages';
+};
+
+export type ListVoyagesErrors = {
+    401: VoyageErrorDto;
+    403: VoyageErrorDto;
+};
+
+export type ListVoyagesError = ListVoyagesErrors[keyof ListVoyagesErrors];
+
+export type ListVoyagesResponses = {
+    200: VoyageListDto;
+};
+
+export type ListVoyagesResponse = ListVoyagesResponses[keyof ListVoyagesResponses];
+
+export type CreateVoyageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/voyages';
+};
+
+export type CreateVoyageErrors = {
+    409: VoyageErrorDto;
+};
+
+export type CreateVoyageError = CreateVoyageErrors[keyof CreateVoyageErrors];
+
+export type CreateVoyageResponses = {
+    200: VoyageRecordDto;
+};
+
+export type CreateVoyageResponse = CreateVoyageResponses[keyof CreateVoyageResponses];
+
+export type GetVoyageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{id}';
+};
+
+export type GetVoyageErrors = {
+    404: VoyageErrorDto;
+};
+
+export type GetVoyageError = GetVoyageErrors[keyof GetVoyageErrors];
+
+export type GetVoyageResponses = {
+    200: VoyageRecordDto;
+};
+
+export type GetVoyageResponse = GetVoyageResponses[keyof GetVoyageResponses];
+
+export type UpdateVoyageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{id}';
+};
+
+export type UpdateVoyageErrors = {
+    409: VoyageErrorDto;
+};
+
+export type UpdateVoyageError = UpdateVoyageErrors[keyof UpdateVoyageErrors];
+
+export type UpdateVoyageResponses = {
+    200: VoyageRecordDto;
+};
+
+export type UpdateVoyageResponse = UpdateVoyageResponses[keyof UpdateVoyageResponses];
+
+export type ReplaceVoyageAllocationsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{id}/replacement';
+};
+
+export type ReplaceVoyageAllocationsResponses = {
+    200: VoyageRecordDto;
+};
+
+export type ReplaceVoyageAllocationsResponse = ReplaceVoyageAllocationsResponses[keyof ReplaceVoyageAllocationsResponses];
+
+export type InactivateVoyageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{id}/inactivate';
+};
+
+export type InactivateVoyageResponses = {
+    200: VoyageRecordDto;
+};
+
+export type InactivateVoyageResponse = InactivateVoyageResponses[keyof InactivateVoyageResponses];
+
+export type ReactivateVoyageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{id}/reactivate';
+};
+
+export type ReactivateVoyageResponses = {
+    200: VoyageRecordDto;
+};
+
+export type ReactivateVoyageResponse = ReactivateVoyageResponses[keyof ReactivateVoyageResponses];
+
+export type ListVoyageHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/voyages/{id}/history';
+};
+
+export type ListVoyageHistoryErrors = {
+    403: VoyageErrorDto;
+};
+
+export type ListVoyageHistoryError = ListVoyageHistoryErrors[keyof ListVoyageHistoryErrors];
+
+export type ListVoyageHistoryResponses = {
+    200: VoyageHistoryDto;
+};
+
+export type ListVoyageHistoryResponse = ListVoyageHistoryResponses[keyof ListVoyageHistoryResponses];
+
+export type ListMonthlyPoolsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/monthly-pools';
+};
+
+export type ListMonthlyPoolsErrors = {
+    401: MonthlyPoolErrorDto;
+    403: MonthlyPoolErrorDto;
+};
+
+export type ListMonthlyPoolsError = ListMonthlyPoolsErrors[keyof ListMonthlyPoolsErrors];
+
+export type ListMonthlyPoolsResponses = {
+    200: MonthlyPoolListDto;
+};
+
+export type ListMonthlyPoolsResponse = ListMonthlyPoolsResponses[keyof ListMonthlyPoolsResponses];
+
+export type CreateMonthlyPoolData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/monthly-pools';
+};
+
+export type CreateMonthlyPoolErrors = {
+    401: MonthlyPoolErrorDto;
+    403: MonthlyPoolErrorDto;
+    404: MonthlyPoolErrorDto;
+};
+
+export type CreateMonthlyPoolError = CreateMonthlyPoolErrors[keyof CreateMonthlyPoolErrors];
+
+export type CreateMonthlyPoolResponses = {
+    200: MonthlyPoolRecordDto;
+};
+
+export type CreateMonthlyPoolResponse = CreateMonthlyPoolResponses[keyof CreateMonthlyPoolResponses];
+
+export type GetMonthlyPoolHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/monthly-pools/{id}/history';
+};
+
+export type GetMonthlyPoolHistoryErrors = {
+    401: MonthlyPoolErrorDto;
+    403: MonthlyPoolErrorDto;
+    404: MonthlyPoolErrorDto;
+};
+
+export type GetMonthlyPoolHistoryError = GetMonthlyPoolHistoryErrors[keyof GetMonthlyPoolHistoryErrors];
+
+export type GetMonthlyPoolHistoryResponses = {
+    200: MonthlyPoolHistoryDto;
+};
+
+export type GetMonthlyPoolHistoryResponse = GetMonthlyPoolHistoryResponses[keyof GetMonthlyPoolHistoryResponses];
+
+export type DeleteMonthlyPoolData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/monthly-pools/{id}';
+};
+
+export type DeleteMonthlyPoolResponses = {
+    200: unknown;
+};
+
+export type GetMonthlyPoolData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/monthly-pools/{id}';
+};
+
+export type GetMonthlyPoolErrors = {
+    401: MonthlyPoolErrorDto;
+    403: MonthlyPoolErrorDto;
+    404: MonthlyPoolErrorDto;
+};
+
+export type GetMonthlyPoolError = GetMonthlyPoolErrors[keyof GetMonthlyPoolErrors];
+
+export type GetMonthlyPoolResponses = {
+    200: MonthlyPoolRecordDto;
+};
+
+export type GetMonthlyPoolResponse = GetMonthlyPoolResponses[keyof GetMonthlyPoolResponses];
+
+export type ChangeMonthlyPoolAgreedQuantityData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/monthly-pools/{id}/agreed-quantity';
+};
+
+export type ChangeMonthlyPoolAgreedQuantityErrors = {
+    401: MonthlyPoolErrorDto;
+    403: MonthlyPoolErrorDto;
+    404: MonthlyPoolErrorDto;
+    409: MonthlyPoolErrorDto;
+};
+
+export type ChangeMonthlyPoolAgreedQuantityError = ChangeMonthlyPoolAgreedQuantityErrors[keyof ChangeMonthlyPoolAgreedQuantityErrors];
+
+export type ChangeMonthlyPoolAgreedQuantityResponses = {
+    200: MonthlyPoolRecordDto;
+};
+
+export type ChangeMonthlyPoolAgreedQuantityResponse = ChangeMonthlyPoolAgreedQuantityResponses[keyof ChangeMonthlyPoolAgreedQuantityResponses];
+
+export type ListSpareBookingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/spare-bookings';
+};
+
+export type ListSpareBookingsErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+};
+
+export type ListSpareBookingsError = ListSpareBookingsErrors[keyof ListSpareBookingsErrors];
+
+export type ListSpareBookingsResponses = {
+    200: SpareBookingListDto;
+};
+
+export type ListSpareBookingsResponse = ListSpareBookingsResponses[keyof ListSpareBookingsResponses];
+
+export type CreateSpareBookingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/spare-bookings';
+};
+
+export type CreateSpareBookingErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+};
+
+export type CreateSpareBookingError = CreateSpareBookingErrors[keyof CreateSpareBookingErrors];
+
+export type CreateSpareBookingResponses = {
+    200: SpareBookingRecordDto;
+};
+
+export type CreateSpareBookingResponse = CreateSpareBookingResponses[keyof CreateSpareBookingResponses];
+
+export type ReserveSpareBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/spare-bookings/{id}/reserve';
+};
+
+export type ReserveSpareBookingErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type ReserveSpareBookingError = ReserveSpareBookingErrors[keyof ReserveSpareBookingErrors];
+
+export type ReserveSpareBookingResponses = {
+    200: ReserveResultDto;
+};
+
+export type ReserveSpareBookingResponse = ReserveSpareBookingResponses[keyof ReserveSpareBookingResponses];
+
+export type ConfirmSpareBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/spare-bookings/{id}/confirm';
+};
+
+export type ConfirmSpareBookingErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type ConfirmSpareBookingError = ConfirmSpareBookingErrors[keyof ConfirmSpareBookingErrors];
+
+export type ConfirmSpareBookingResponses = {
+    200: ConfirmResultDto;
+};
+
+export type ConfirmSpareBookingResponse = ConfirmSpareBookingResponses[keyof ConfirmSpareBookingResponses];
+
+export type CancelSpareBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/spare-bookings/{id}/cancel';
+};
+
+export type CancelSpareBookingErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type CancelSpareBookingError = CancelSpareBookingErrors[keyof CancelSpareBookingErrors];
+
+export type CancelSpareBookingResponses = {
+    200: CancelResultDto;
+};
+
+export type CancelSpareBookingResponse = CancelSpareBookingResponses[keyof CancelSpareBookingResponses];
+
+export type ReleaseAllocationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/allocations/{id}/release';
+};
+
+export type ReleaseAllocationErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type ReleaseAllocationError = ReleaseAllocationErrors[keyof ReleaseAllocationErrors];
+
+export type ReleaseAllocationResponses = {
+    200: ReleaseResultDto;
+};
+
+export type ReleaseAllocationResponse = ReleaseAllocationResponses[keyof ReleaseAllocationResponses];
+
+export type GetSpareBookingHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/spare-bookings/{id}/history';
+};
+
+export type GetSpareBookingHistoryErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type GetSpareBookingHistoryError = GetSpareBookingHistoryErrors[keyof GetSpareBookingHistoryErrors];
+
+export type GetAllocationHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/allocations/{id}/history';
+};
+
+export type GetAllocationHistoryErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type GetAllocationHistoryError = GetAllocationHistoryErrors[keyof GetAllocationHistoryErrors];
+
+export type GetSpareBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/spare-bookings/{id}';
+};
+
+export type GetSpareBookingErrors = {
+    401: SpareBookingErrorDto;
+    403: SpareBookingErrorDto;
+    404: SpareBookingErrorDto;
+};
+
+export type GetSpareBookingError = GetSpareBookingErrors[keyof GetSpareBookingErrors];
+
+export type GetSpareBookingResponses = {
+    200: SpareBookingRecordDto;
+};
+
+export type GetSpareBookingResponse = GetSpareBookingResponses[keyof GetSpareBookingResponses];
+
+export type CreateActualBookingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/actual-bookings';
+};
+
+export type CreateActualBookingResponses = {
+    200: unknown;
+};
+
+export type ListEligibleAllocationsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/actual-bookings/{id}/eligible-allocations';
+};
+
+export type ListEligibleAllocationsResponses = {
+    200: unknown;
+};
+
+export type GetActualBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/actual-bookings/{id}';
+};
+
+export type GetActualBookingResponses = {
+    200: unknown;
+};
+
+export type UpdateActualBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/actual-bookings/{id}';
+};
+
+export type UpdateActualBookingResponses = {
+    200: unknown;
+};
+
+export type LinkActualBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/allocations/{id}/link';
+};
+
+export type LinkActualBookingResponses = {
+    200: unknown;
+};
+
+export type CancelActualBookingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/actual-bookings/{id}/cancel';
+};
+
+export type CancelActualBookingResponses = {
+    200: unknown;
+};
+
+export type ReduceActualBookingQuantityData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/actual-bookings/{id}/reduce';
+};
+
+export type ReduceActualBookingQuantityResponses = {
+    200: unknown;
+};
 
 export type ListPermissionsData = {
     body?: never;

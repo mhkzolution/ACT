@@ -11,6 +11,7 @@ import { configureApp } from "../src/configure-app";
 import { effectivePermission, type PermissionEffect, type RolePermissionRow } from "../src/permissions/effective-permission";
 import { PermissionMetadataModule } from "../src/permissions/permission-metadata.fixture";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { deleteUserByEmail, ownerDb } from "./test-owner";
 
 const FORBIDDEN = { statusCode: 403, message: "Forbidden" };
 const UNAUTHORIZED = { statusCode: 401, message: "Unauthorized" };
@@ -56,7 +57,7 @@ describe("permission inspection", () => {
 
   afterAll(async () => {
     for (const email of createdEmails) {
-      await removeUser(prisma, email);
+      await deleteUserByEmail(email);
     }
     await redis.quit();
     await app.close();
@@ -112,7 +113,8 @@ describe("permission inspection", () => {
     const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "booking.view" } });
     const where = { roleId_permissionId: { roleId: role.id, permissionId: permission.id } };
     const original = await prisma.rolePermission.findUniqueOrThrow({ where });
-    await prisma.rolePermission.update({ where, data: { effect: "deny" } });
+    const owner = await ownerDb();
+    await owner.rolePermission.update({ where, data: { effect: "deny" } });
     try {
       const response = await request(app.getHttpServer())
         .get("/api/v1/permissions")
@@ -120,7 +122,7 @@ describe("permission inspection", () => {
       expect(response.status).toBe(200);
       expect(effectFor(response.body.permissions, "booking.view")).toContainEqual({ role: "DOC", effect: "deny" });
     } finally {
-      await prisma.rolePermission.update({ where, data: { effect: original.effect } });
+      await owner.rolePermission.update({ where, data: { effect: original.effect } });
     }
   });
 
@@ -220,17 +222,4 @@ async function createUser(
     data: { email, passwordHash: await hashPassword(password), roleId: role.id, status: "active" },
   });
   return { email };
-}
-
-async function removeUser(prisma: PrismaService, email: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return;
-  }
-  await prisma.securityAuditEvent.deleteMany({
-    where: { OR: [{ actorUserId: user.id }, { targetId: user.id }] },
-  });
-  await prisma.refreshToken.updateMany({ where: { userId: user.id }, data: { replacedById: null } });
-  await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-  await prisma.user.delete({ where: { id: user.id } });
 }

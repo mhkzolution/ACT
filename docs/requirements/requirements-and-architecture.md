@@ -163,7 +163,9 @@ Production Network Architecture, VPN, Firewall, CORS และ Authentication �
 - CS ดูแลงานปฏิบัติการทั้งหมดที่เกี่ยวข้องกับ CRM, Booking และ Spare Space
 - DOC มีสิทธิ์ดู Booking แบบ Read-only และดำเนินงาน DOC Tasks ตามสิทธิ์ที่กำหนด
 
-DOC มีสิทธิ์แก้ไข Destination Master และ Cut-off ตามข้อยกเว้นที่ตกลงไว้
+ข้อกำหนดเดิม 1 December 2026 ซึ่งถูกแทนที่สำหรับ Destination: DOC มีสิทธิ์แก้ไข Destination Master และ Cut-off ตามข้อยกเว้นที่ตกลงไว้
+
+ข้อกำหนดปัจจุบันตั้งแต่วันที่ 3 December 2026: DOC ดู Destination ได้อย่างเดียว ไม่สร้าง ไม่แก้ไขข้อมูลทั่วไป ไม่เปลี่ยนสถานะ ไม่แก้ไข Destination Code และไม่ดูประวัติ Destination. DOC ยังเพิ่ม แก้ไข และลบ Cut-off ได้. Cut-off เป็นสิทธิ์แยกจาก Destination และไม่ทำให้ DOC จัดการ Destination ได้. รายละเอียดอยู่ใน §6.6 และ permission matrix
 
 ต้องจัดทำ Permission Matrix ฉบับเต็มก่อนพัฒนา Authorization Middleware
 
@@ -266,7 +268,7 @@ Destination Fields:
 - Destination Code
 - Destination Name
 - Country
-- Port Code (UN/LOCODE)
+- Port Code (รูปแบบ UN/LOCODE)
 - Status
 
 Destination Code ใช้รูปแบบ `DST-000001`
@@ -283,7 +285,14 @@ Destination Code ใช้รูปแบบ `DST-000001`
 - Destination หนึ่งรายการสามารถอยู่ในหลาย Voyage
 - Destination Master ไม่อนุญาตให้ลบ
 
-ทุก Role สามารถจัดการ Destination Master ตามข้อยกเว้นที่ตกลงไว้ รวมถึง Import/Export โดย Import และ Export อนุญาตเฉพาะ Admin และ Super Admin
+สิทธิ์ Destination ตาม permission matrix ฉบับ 3 December 2026:
+
+- SUPER_ADMIN และ ADMIN ดู เพิ่ม แก้ไขข้อมูลทั่วไป แก้ไข Destination Code เปลี่ยนสถานะ และดูประวัติได้
+- CS ดู เพิ่ม แก้ไขข้อมูลทั่วไป และเปลี่ยนสถานะได้ แต่แก้ไข Destination Code และดูประวัติไม่ได้
+- DOC ดูได้อย่างเดียว ไม่สร้าง ไม่แก้ไข ไม่เปลี่ยนสถานะ และไม่ดูประวัติ
+- Import/Export: matrix ให้สิทธิ์จัดการแก่ SUPER_ADMIN และ ADMIN และไม่ให้สิทธิ์แก่ CS และ DOC. สิทธิ์นี้มีแล้ว แต่ยังไม่มี endpoint. ฟีเจอร์ยังไม่ถูกสร้าง และต้องทำให้เสร็จในงานถัดไป
+
+ข้อกำหนด Import ด้านล่างเป็นสเปกของงานในอนาคต ยังไม่ได้สร้างใน V1
 
 Import ใช้หลัก Create Only ไม่อัปเดตข้อมูลเดิม
 
@@ -292,7 +301,7 @@ Import ใช้หลัก Create Only ไม่อัปเดตข้อม
 Validation สำคัญ:
 - Destination Name และ Country เป็นข้อมูลบังคับ
 - Port Code เป็นข้อมูลไม่บังคับ
-- หากมี Port Code ต้องตรวจสอบ UN/LOCODE
+- หากมี Port Code ระบบตรวจ syntax ว่าเป็นตัวอักษรหรือตัวเลขห้าตัว และตรวจ country prefix ว่าสองตัวแรกตรงกับ Country. V1 ไม่ได้ตรวจกับชุดข้อมูล UN/LOCODE อย่างเป็นทางการ และไม่ได้พิสูจน์ว่ารหัสนั้นถูกกำหนดอย่างเป็นทางการ
 - Country ต้องสอดคล้องกับ Port Code
 - Duplicate Destination Code และ Duplicate Port Code ต้อง Skip
 - Destination Name ซ้ำต้องแสดง Warning และให้ผู้ใช้ยืนยันรายรายการ
@@ -303,9 +312,12 @@ Destination Master ต้องเก็บ Audit History โดย:
 - บันทึกแยกตาม Field
 - เก็บ Old Value และ New Value
 - เก็บผู้แก้ไขและเวลา
-- เก็บ 5 ปีนับจากวันที่แก้ไขแต่ละครั้ง
-- ทุก Role ดูประวัติได้
+- เก็บบันทึกถาวร ไม่ได้ลบเมื่อครบ 5 ปี
+- SUPER_ADMIN และ ADMIN ดูประวัติได้
+- CS และ DOC ดูประวัติไม่ได้
 - ไม่อนุญาตให้ Export ประวัติ
+
+เมื่อรหัสที่ยังไม่ถูกจองเหลือน้อยกว่า 1,000 ระบบเตือน SUPER_ADMIN และ ADMIN ที่หน้ารายการ Destination และในผลลัพธ์การสร้าง Destination การเตือนแสดงจำนวนที่เหลือ และไม่ปิดกั้นการสร้างตราบใดที่ยังมีรหัสเหลือ CS และ DOC ไม่ได้รับรายละเอียดนี้ จำนวนที่เหลือคำนวณจากตำแหน่ง sequence จริงหักรหัสที่ถูกจองไว้ล่วงหน้า การสร้างหยุดที่ `DST-999999` ด้วย HTTP 409 ข้อความ `Destination codes are exhausted` ระบบไม่นำรหัสที่จองแล้วกลับมาใช้ และไม่ขยายรูปแบบเกินหกหลัก
 
 ## 6.7 Spare Space Management
 
@@ -380,6 +392,15 @@ Booking ไม่อนุญาตให้ลบ ใช้สถานะ Canc
 
 สถานะ Booking และ Transition Rules ต้องสรุปเป็น State Machine ก่อน Implement
 
+ข้อกำหนดปัจจุบันตั้งแต่วันที่ 6 December 2026 สำหรับ Customer UAT บันทึกใน `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. ย่อหน้าด้านบนคงไว้เป็นข้อกำหนดเดิม.
+
+- FB-01: สถานะที่ใช้ได้มีเพียง Draft และ Cancelled. ยังไม่มีการเปลี่ยนออกจาก Draft และยังไม่เพิ่มสถานะอื่น
+- FB-02: Snapshot ที่อนุมัติคือ Contact Name, Email, และ Phone ของ Customer Contact, Shipper Contact, และ Consignee Contact แยกจาก Contact Master. Foreign key ของ Master ยังอยู่. Vessel Code Snapshot ยังไม่ถูกอนุมัติ
+- FB-03: Booking Number ของรายการที่ยังไม่ Cancelled ต้องไม่ซ้ำ. หลัง Cancelled ใช้หมายเลขเดิมได้โดยสร้างรายการใหม่เท่านั้น
+- FB-04: SUPER_ADMIN, ADMIN, และ CS ยกเลิกได้ผ่าน Booking แก้ไข. DOC ยกเลิกไม่ได้. ต้องมีเหตุผล ผู้ยกเลิก และเวลา
+- FB-05: การยกเลิก Freight Booking ไม่ปล่อย Spare Space allocation และไม่สร้าง Spare Booking หรือ Allocation. ประโยค "คืน Space ทันที" ด้านบนไม่ใช้กับ Spare Space ใน UAT นี้
+- FB-07: ทุก Role ที่ดู Booking ได้ ดูประวัติ Booking ได้. ประวัติเพิ่มได้อย่างเดียว
+
 ## 6.9 DOC Operations
 
 DOC Tasks มี 3 ประเภท:
@@ -398,6 +419,8 @@ Task Status:
 เมื่อ Booking ถูก Cancelled งาน DOC Tasks ทั้งหมดเปลี่ยนเป็น Cancelled และเก็บประวัติไว้
 
 DOC สามารถทำงาน DOC Tasks และเปลี่ยนสถานะของ Task ได้ตามสิทธิ์
+
+ข้อกำหนดปัจจุบันตั้งแต่วันที่ 6 December 2026, FB-06: SUPER_ADMIN, ADMIN, CS, และ DOC ดูและดำเนินงาน DOC Tasks ได้. การสร้าง Booking สร้างงาน SI, VGM, และ B/L. การเปลี่ยนงานไม่เปลี่ยนสถานะ Booking และไม่ให้ DOC แก้ไขหรือยกเลิก Booking. รายละเอียดอยู่ใน `docs/requirements/customer-uat-business-decisions-2026-12-06.md`
 
 เมื่อเปลี่ยน Completed กลับเป็น Pending ต้องระบุเหตุผล
 
@@ -425,6 +448,12 @@ Cut-off เก็บ Date + Time
 
 ทุก Role สามารถเพิ่ม แก้ไข และลบ Cut-off ของทุก Voyage ได้
 
+ข้อกำหนดปัจจุบันตั้งแต่วันที่ 6 December 2026 บันทึกใน `docs/requirements/customer-uat-business-decisions-2026-12-06.md` และจำกัดประโยคด้านบนสำหรับ UAT นี้.
+
+- CO-01: Voyage หนึ่งมี Cut-off ประเภทเดียวกันได้มากกว่าหนึ่งรายการ. ไม่มี unique constraint ที่ `(voyage_id, type)`
+- CO-02: Source เป็น `MANUAL` หรือ `SYSTEM` และระบบเป็นผู้กำหนด. ผู้ใช้ไม่เลือก Source. ประวัติเก็บค่าเดิม ค่าใหม่ เหตุผล ผู้แก้ เวลา และ Source และเพิ่มได้อย่างเดียว
+- CO-03: Voyage ที่ Inactive ยังดู Cut-off ได้. ทุก Role เพิ่ม แก้ไข และลบไม่ได้. Voyage ที่ Active ยังจัดการได้ทุก Role
+
 ทุกการเปลี่ยนแปลงต้องมี:
 - Old Value
 - New Value
@@ -444,6 +473,8 @@ Cut-off เก็บ Date + Time
 - ยกเลิก Reminder ที่กำหนดไว้
 - แจ้ง CS และ DOC
 - เก็บ Revision History
+
+CO-04, 6 December 2026: Notification Center, Email, LINE, และการเตือน 7/3/1 วันถูกเลื่อนออกจาก Customer UAT ครั้งแรก. การเพิ่ม แก้ไข ลบ Cut-off, ประวัติ, และส่วนแสดงบน Voyage ยังอยู่ในขอบเขต. ระบบต้องไม่แสดงว่าส่งการแจ้งเตือนหรือ Reminder แล้วทั้งที่ไม่ได้ส่ง. ย่อหน้าการแจ้งเตือนด้านบนคงเป็นข้อกำหนดเดิมและยังไม่ถูกนำไปใช้ใน UAT นี้
 
 ## 6.11 Notification
 
@@ -676,11 +707,11 @@ Production Backup Ownership และ Storage ต้องยืนยันก�
 1. Spare Space: Container Type Master และรายการประเภท Container
 2. Spare Space: Allocation แยกตาม Voyage + Container Type หรือรวม Destination ด้วย
 3. Spare Space: Reservation Expiration และเงื่อนไขการคืน Space
-4. Booking: Status Transition และเงื่อนไขเปลี่ยนสถานะ
-5. Booking: Validation เมื่อเปลี่ยนจาก Draft ไปสถานะถัดไป
-6. Carrier Master: รายละเอียด Fields
+4. Booking: Status Transition และเงื่อนไขเปลี่ยนสถานะ. FB-01, 6 December 2026, approves only Draft and Cancelled for the first UAT. Any transition out of Draft remains open. No other status is approved. See `docs/requirements/customer-uat-business-decisions-2026-12-06.md`
+5. Booking: Validation เมื่อเปลี่ยนจาก Draft ไปสถานะถัดไป. FB-01 does not close this, because a transition out of Draft is outside the first UAT
+6. Carrier Master: รายละเอียด Fields. รายการฟิลด์ถูกกำหนดในการใช้งาน Carrier Master V1 เมื่อ 3 December 2026 และบันทึกใน `docs/phase-2-spare-space/19-carrier-master-implementation.md`
 7. Customer / Shipper / Consignee: รายละเอียด Fields และ Search Filters ที่ยังไม่ครบ
-8. Vessel Code Snapshot: พฤติกรรมเมื่อแก้ไข Vessel Code
+8. Vessel Code Snapshot: พฤติกรรมเมื่อแก้ไข Vessel Code. Vessel Master V1 allows a Vessel Code edit and records history. It does not implement a booking snapshot. The snapshot effect remains open and is recorded in `docs/phase-2-spare-space/20-vessel-master-implementation.md`. FB-02, 6 December 2026, approves Contact Name, Email, and Phone snapshots and does not approve a Vessel Code Snapshot
 9. Production: Network Connectivity และ Direct Database Connection
 10. Production: CORS, Domain, VPN และ Authentication Policy
 11. Production: Database Backup Ownership

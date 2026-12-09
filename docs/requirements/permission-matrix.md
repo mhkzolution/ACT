@@ -1,6 +1,6 @@
 # Permission Matrix
 
-**Status:** Authoritative source of truth for ACT permissions from Phase 1 onward, confirmed 1 December 2026  
+**Status:** Authoritative source of truth for ACT permissions from Phase 1 onward, confirmed 1 December 2026. Destination cells were amended on 3 December 2026. Carrier cells were added on 3 December 2026 for Carrier Master V1. Vessel cells were added on 3 December 2026 for Vessel Master V1. Voyage cells were added on 3 December 2026 for Voyage Master V1. Customer, Shipper, Consignee, and Contact cells were added on 4 December 2026 when Phase 2 implementation of those selected directions was authorized. On 6 December 2026 the customer UAT decisions recorded Freight Booking cancellation inside Booking แก้ไข, Booking history inside Booking ดู, DOC Task manage for Admin and CS, and the inactive-Voyage limit on Cut-off. No permission key was added. The decision record is `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. Unrelated cells are unchanged.\
 **Sources:** this file, with `docs/requirements/requirements-and-architecture.md` as the companion specification  
 **CRM references named by the product owner:** CRM-229, CRM-209, CRM-231, CRM-302  
 **Those four CRM documents are not in this repository.** The Booking and Spare Space rows record the conclusion stated from them: Admin manages both the same way CS does, and no extra Admin restriction is added.
@@ -9,10 +9,10 @@
 
 1. Do not ask again about a requirement that is already confirmed. Admin manages Booking and Spare Space the same way CS does.
 2. Super Admin inherits every confirmed permission of Admin, CS, and DOC, and also has System Settings, Security, and Database.
-3. DOC is read-only for Booking and Spare Space, and can still manage Destination and Cut-off.
+3. DOC is read-only for Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, and Contacts, and can still manage Cut-off.
 4. **ยังไม่ระบุ** is not a denial and not a grant. Do not infer either one.
 5. Do not build Authorization Middleware from a permission that has no confirmed source.
-6. Open question 13, DOC Contact management, stays open.
+6. DOC may view Contacts and Contact details. DOC may not create, edit, change status, or view Contact history. This resolves requirements open question 13 for the Contact Master. A Contact snapshot inside Booking follows the confirmed Booking read-only permission and is not a Contact Master permission. FB-02, 6 December 2026, stores Contact Name, Email, and Phone for the Customer Contact, the Shipper Contact, and the Consignee Contact. It does not store a Vessel Code Snapshot.
 7. Phase 1 designs Authentication, User Management, and the Permission Architecture from this document. New confirmed permissions must be addable later without replacing the core model. A plausible architecture choice does not create a business rule.
 
 Only cells marked **จัดการ**, **ดู**, or **ไม่มี** may be implemented. A cell marked **ยังไม่ระบุ** is not stored as allow or deny.
@@ -31,6 +31,24 @@ Business rules that apply to every role:
 - Customer, Shipper, Consignee, and Destination are not deleted. Use Active/Inactive.
 - Booking is not deleted. Use Cancelled.
 - Destination history cannot be exported.
+- Destination history is permanent. This amends the five-year retention sentence in requirements §6.6 for Destination history only.
+- `destination.create_update` does not grant Destination Code editing or Destination history. Those are separate cells.
+- `carrier.create_update` does not grant Carrier history. Carrier Code cannot be edited after creation, so there is no Carrier code-edit cell.
+- Carrier history is permanent.
+- Vessel history is permanent.
+- `vessel.create_update` does not grant Vessel history. It does grant Vessel Code edits. There is no separate Vessel code-edit cell. The Carrier on a Vessel cannot be changed after creation, so there is no Vessel carrier-edit cell.
+- Voyage history is permanent.
+- `voyage.create_update` does not grant Voyage history. It does grant Voyage Number edits. There is no separate Voyage number-edit cell. The Vessel on a Voyage cannot be changed after creation, so there is no Voyage vessel-edit cell.
+- `customer.manage` remains the Phase 1 key. Customer view, ordinary edit, code edit, and history use the separate Customer cells below. `customer.create_update` does not grant Customer Code editing or Customer history.
+- `shipper.create_update` and `consignee.create_update` do not grant code editing or history.
+- `contact.create_update` does not grant Contact history.
+- Customer, Shipper, Consignee, and Contact history are permanent.
+- Freight Booking cancellation is included in Booking แก้ไข (FB-04, 6 December 2026). It uses `booking.update`. No cancellation key is added. DOC remains ไม่มี. A reason, the actor, and the time are required. This action does not release Spare Space allocations. FB-04 covers Freight Booking cancellation only.
+- Actual Booking cancellation (FD-S17, 8 December 2026) requires both `booking.update` and `spare_space.update` at manage. Super Admin, Admin, and CS may cancel. DOC is denied and keeps the existing Actual Booking read access. No new permission key is added. A reason, the actor, and the time stay required. Existing audit, history, and idempotency behavior stays. FD-S18 quantity reduction is CLOSED on 8 December 2026 (BR-01 to BR-22 and Decisions A–D). Reduction to Zero is a separate operation from FD-S17 Full Cancellation: it does not cascade and does not cancel the parent Spare Booking. It uses the existing `booking.update` and `spare_space.update` manage grants. Super Admin, Admin, and CS may perform the reduction. DOC may view Reduction History through the existing `spare_space.view` access and cannot perform the reduction. No new permission key is added, and no existing grant changes.
+- Booking history is included in Booking ดู (FB-07, 6 December 2026). No Booking history key is added. History is append-only through normal application behavior.
+- DOC Tasks use the existing `doc_task.manage` key. FB-06, 6 December 2026, gives that action to Super Admin, Admin, CS, and DOC. No `doc_task.view` key is added. DOC Task permission does not grant Booking edit or cancel.
+- Cut-off create, edit, and delete apply on an active Voyage (CO-03, 6 December 2026). On an inactive Voyage every role may view Cut-off and none may create, edit, or delete. No `cutoff.view` key is added. The three existing keys are unchanged.
+- Cut-off history read (OD-CO-01, 8 December 2026) is allowed for Super Admin, Admin, CS, and DOC on an active Voyage and on an inactive Voyage. It uses the existing four-role read check. No new permission key is added. The three Cut-off write keys and their grants are unchanged. On an inactive Voyage, create, edit, and delete stay denied for every role.
 
 ## Confirmed cells
 
@@ -40,33 +58,54 @@ Business rules that apply to every role:
 | Security | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | ยังไม่ระบุ | สเปก 5.2 |
 | Database | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | ยังไม่ระบุ | สเปก 5.2 |
 | Users | จัดการ | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | สเปก 5.2 Admin ดูแล Users; Super Admin รวมสิทธิ์นี้ |
-| Master Data | จัดการ | จัดการ | จัดการ CRM | ยังไม่ระบุ | สเปก 5.2; CS ดูแล CRM; รายละเอียด Contact ของ DOC ยังเป็นคำถามเปิดข้อ 13 |
-| Customer ดูและแก้ไขทุกคน | จัดการ | จัดการ | จัดการ | ยังไม่ระบุ | สเปก 6.2 สำหรับ CS; Admin ดูแล Master Data; ไม่จำกัดตาม Owner |
-| Booking ดู | จัดการ | จัดการ | จัดการ | ดู | สเปก 5.2, 6.8; ข้อสรุป Admin = CS; DOC read-only |
-| Booking แก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | สเปก 6.8; CRM-229, CRM-209, CRM-231, CRM-302 ตามข้อสรุปที่ระบุ |
+| Master Data | จัดการ | จัดการ | จัดการ CRM | ดู | สเปก 5.2; CS ดูแล CRM. แถวนี้ไม่ใช่ permission key. DOC ดูได้อย่างเดียวตามแถว Master ที่ยืนยันด้านล่าง และไม่สร้าง ไม่แก้ไข ไม่เปลี่ยนสถานะ. ประวัติใช้แถวประวัติ. Binding rule 6 ปิดคำถามเปิดข้อ 13 สำหรับ Contact |
+| Customer ดู | ดู | ดู | ดู | ดู | Customer Master, 4 December 2026; DOC ดูอย่างเดียว |
+| Customer เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Customer Master, 4 December 2026; ไม่มีการลบ และไม่มีเจ้าของรายบุคคล |
+| Customer แก้ไขรหัส | จัดการ | จัดการ | จัดการ | ไม่มี | Customer Master, 4 December 2026; ไม่ตามมาจากสิทธิ์แก้ไขทั่วไป |
+| ประวัติ Customer ดู | ดู | ดู | ไม่มี | ไม่มี | Customer Master, 4 December 2026 |
+| Shipper ดู | ดู | ดู | ดู | ดู | Shipper Master, 4 December 2026 |
+| Shipper เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Shipper Master, 4 December 2026; ไม่มีการลบ |
+| Shipper แก้ไขรหัส | จัดการ | จัดการ | ไม่มี | ไม่มี | Shipper Master, 4 December 2026; CS แก้ฟิลด์อื่นได้ แต่แก้รหัสไม่ได้ |
+| ประวัติ Shipper ดู | ดู | ดู | ไม่มี | ไม่มี | Shipper Master, 4 December 2026 |
+| Consignee ดู | ดู | ดู | ดู | ดู | Consignee Master, 4 December 2026 |
+| Consignee เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Consignee Master, 4 December 2026; ไม่มีการลบ |
+| Consignee แก้ไขรหัส | จัดการ | จัดการ | ไม่มี | ไม่มี | Consignee Master, 4 December 2026; CS แก้ฟิลด์อื่นได้ แต่แก้รหัสไม่ได้ |
+| ประวัติ Consignee ดู | ดู | ดู | ไม่มี | ไม่มี | Consignee Master, 4 December 2026 |
+| Contact ดู | ดู | ดู | ดู | ดู | Contact Master, 4 December 2026 |
+| Contact เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Contact Master, 4 December 2026; ไม่มีการลบ |
+| ประวัติ Contact ดู | ดู | ดู | ไม่มี | ไม่มี | Contact Master, 4 December 2026 |
+| Booking ดู | จัดการ | จัดการ | จัดการ | ดู | สเปก 5.2, 6.8; ข้อสรุป Admin = CS; DOC read-only; FB-07, 6 December 2026 รวมประวัติ Booking ในแถวนี้ |
+| Booking แก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | สเปก 6.8; CRM-229, CRM-209, CRM-231, CRM-302 ตามข้อสรุปที่ระบุ; FB-04, 6 December 2026 รวมการยกเลิก Freight Booking ในแถวนี้ |
 | Spare Space ดู | จัดการ | จัดการ | จัดการ | ดู | สเปก 5.2; ข้อสรุป DOC read-only |
 | Spare Space แก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | ข้อสรุป Admin = CS; DOC read-only |
-| Destination เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | จัดการ | สเปก 6.6 ทุก Role; ไม่มีการลบ |
+| Destination ดู | ดู | ดู | ดู | ดู | Destination Master, 3 December 2026 |
+| Destination เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Destination Master, 3 December 2026; ไม่มีการลบ |
+| Destination แก้ไขรหัส | จัดการ | จัดการ | ไม่มี | ไม่มี | Destination Master, 3 December 2026; ไม่ตามมาจากสิทธิ์แก้ไขทั่วไป |
 | Destination Import/Export | จัดการ | จัดการ | ไม่มี | ไม่มี | สเปก 6.6 เฉพาะ Admin และ Super Admin; Import เป็น Create Only |
-| ประวัติ Destination ดู | ดู | ดู | ดู | ดู | สเปก 6.6 |
+| ประวัติ Destination ดู | ดู | ดู | ไม่มี | ไม่มี | Destination Master, 3 December 2026 |
 | ประวัติ Destination Export | ไม่มี | ไม่มี | ไม่มี | ไม่มี | สเปก 6.6 |
-| Cut-off เพิ่ม แก้ไข ลบ | จัดการ | จัดการ | จัดการ | จัดการ | สเปก 6.10 ทุก Role ทุก Voyage |
-| DOC Tasks ดำเนินงานและเปลี่ยนสถานะ | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | จัดการ | สเปก 6.9 สำหรับ DOC; Super Admin รวมสิทธิ์ของ DOC |
+| Carrier ดู | ดู | ดู | ดู | ดู | Carrier Master, 3 December 2026 |
+| Carrier เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Carrier Master, 3 December 2026; ไม่มีการลบ และไม่มีการแก้รหัสหลังสร้าง |
+| ประวัติ Carrier ดู | ดู | ดู | ไม่มี | ไม่มี | Carrier Master, 3 December 2026 |
+| Vessel ดู | ดู | ดู | ดู | ดู | Vessel Master, 3 December 2026 |
+| Vessel เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Vessel Master, 3 December 2026; ไม่มีการลบ; แก้รหัสได้; ไม่แก้ Carrier หลังสร้าง |
+| ประวัติ Vessel ดู | ดู | ดู | ไม่มี | ไม่มี | Vessel Master, 3 December 2026 |
+| Voyage ดู | ดู | ดู | ดู | ดู | Voyage Master, 3 December 2026 |
+| Voyage เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Voyage Master, 3 December 2026; ไม่มีการลบ; แก้ Voyage Number ได้; ไม่แก้ Vessel หลังสร้าง |
+| ประวัติ Voyage ดู | ดู | ดู | ไม่มี | ไม่มี | Voyage Master, 3 December 2026 |
+| Cut-off เพิ่ม แก้ไข ลบ | จัดการ | จัดการ | จัดการ | จัดการ | สเปก 6.10 ทุก Role บน Voyage ที่ Active; CO-03, 6 December 2026 Voyage ที่ Inactive ดูได้อย่างเดียว |
+| DOC Tasks ดำเนินงานและเปลี่ยนสถานะ | จัดการ | จัดการ | จัดการ | จัดการ | สเปก 6.9 สำหรับ DOC และ Super Admin; FB-06, 6 December 2026 เติม Admin และ CS ที่เคยเป็น ยังไม่ระบุ. ใช้ `doc_task.manage`. ไม่ให้สิทธิ์แก้หรือยกเลิก Booking |
 | ตั้งค่า Notification และผู้รับ | จัดการ | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | สเปก 6.11 |
 
 Super Admin รวมทุกอย่างที่ Admin, CS และ DOC ทำได้ และเพิ่ม System Settings, Security และ Database
 
 Admin จัดการ Booking และ Spare Space ได้เช่นเดียวกับ CS ไม่ได้ถูกจำกัดไว้ที่ Users, Master Data และ Operations เท่านั้น
 
-DOC ดู Booking และ Spare Space ได้อย่างเดียว และยังแก้ Destination กับ Cut-off ได้ตามข้อยกเว้นในสเปก
+DOC ดู Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, และ Contact ได้อย่างเดียว และยังแก้ Cut-off ได้ตามข้อยกเว้นในสเปก. DOC ดำเนินงาน DOC Tasks ได้ตาม FB-06 และการดำเนินงานนั้นไม่ให้สิทธิ์แก้ไขหรือยกเลิก Booking
 
 ## Not in this matrix
 
 These stay out until a source states them. They are not denials.
 
-- Permission to cancel a Booking, apart from DOC having no edit right
-- Which roles edit Shipper, Consignee, Carrier, Vessel, and Voyage beyond Admin's Master Data duty and CS's CRM duty
-- DOC access to Contact management (requirements open question 13)
-- CS or Admin access to change a DOC Task, beyond Super Admin inheriting DOC's right
 - Customer, Shipper, and Consignee import and export by role
-- Who may view Booking, Spare Space, and Cut-off history
+- Who may view Spare Space history. Cut-off history is OD-CO-01, 8 December 2026, and uses the existing four-role read check. Booking history is included in Booking ดู (FB-07, 6 December 2026) and is not a separate cell

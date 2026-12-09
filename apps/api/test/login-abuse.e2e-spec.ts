@@ -12,6 +12,7 @@ import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/configure-app";
 import { parseEnv } from "../src/config/env.schema";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { deleteUserByEmail } from "./test-owner";
 
 process.env.TRUSTED_PROXY_CIDRS = "127.0.0.1/32,::1/128";
 process.env.ABUSE_HMAC_ACTIVE_KEY_VERSION = "2";
@@ -68,7 +69,7 @@ describe("login abuse protection", () => {
 
   afterAll(async () => {
     for (const email of createdEmails) {
-      await removeUser(prisma, email);
+      await deleteUserByEmail(email);
     }
     const keys = await redis.keys("act:abuse:v1:*");
     if (keys.length > 0) {
@@ -397,17 +398,4 @@ async function createUser(
     },
   });
   return { email };
-}
-
-async function removeUser(prisma: PrismaService, email: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return;
-  }
-  await prisma.refreshToken.updateMany({
-    where: { userId: user.id },
-    data: { replacedById: null },
-  });
-  await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-  await prisma.user.delete({ where: { id: user.id } });
 }

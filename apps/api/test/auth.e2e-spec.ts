@@ -15,6 +15,7 @@ import { hashPassword, verifyPassword } from "../src/auth/password-hasher";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/configure-app";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { deleteUserByEmail, ownerDb } from "./test-owner";
 
 const REFRESH_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -51,7 +52,7 @@ describe("authentication core", () => {
 
   afterAll(async () => {
     for (const email of createdEmails) {
-      await removeUser(prisma, email);
+      await deleteUserByEmail(email);
     }
     await redis.quit();
     await app.close();
@@ -148,7 +149,8 @@ describe("authentication core", () => {
     const bookingUpdate = await prisma.permission.findUniqueOrThrow({
       where: { key: "booking.update" },
     });
-    await prisma.rolePermission.update({
+    const owner = await ownerDb();
+    await owner.rolePermission.update({
       where: {
         roleId_permissionId: {
           roleId: user.roleId,
@@ -163,7 +165,7 @@ describe("authentication core", () => {
         .set("Authorization", `Bearer ${token}`);
       expect(reread.body.permissions["booking.update"]).toBe("deny");
     } finally {
-      await prisma.rolePermission.update({
+      await owner.rolePermission.update({
         where: {
           roleId_permissionId: {
             roleId: user.roleId,
@@ -368,17 +370,4 @@ async function createUser(
     },
   });
   return { id: user.id, email, roleId: role.id };
-}
-
-async function removeUser(prisma: PrismaService, email: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return;
-  }
-  await prisma.refreshToken.updateMany({
-    where: { userId: user.id },
-    data: { replacedById: null },
-  });
-  await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-  await prisma.user.delete({ where: { id: user.id } });
 }

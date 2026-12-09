@@ -86,6 +86,7 @@ export function createAbuseRedisClient(config: RedisConfig): Redis {
   const client = new Redis({
     host: config.host,
     port: config.port,
+    db: config.db,
     username: config.username,
     password: config.password,
     ...(config.tls ? { tls: {} } : {}),

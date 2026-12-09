@@ -63,14 +63,7 @@ export class UsersService {
             status: "active",
           },
         });
-        await tx.securityAuditEvent.create({
-          data: {
-            actorUserId,
-            action: "user.create",
-            targetType: "user",
-            targetId: user.id,
-          },
-        });
+        await writeAudit(tx, actorUserId, "user.create", user.id);
         return toUserRecord({ ...user, role });
       });
     } catch (error) {
@@ -98,14 +91,7 @@ export class UsersService {
           data: { email, version: { increment: 1 } },
           include: { role: true },
         });
-        await tx.securityAuditEvent.create({
-          data: {
-            actorUserId,
-            action: "user.update",
-            targetType: "user",
-            targetId: user.id,
-          },
-        });
+        await writeAudit(tx, actorUserId, "user.update", user.id);
         return toUserRecord(user);
       });
     } catch (error) {
@@ -184,14 +170,10 @@ function writeAudit(
   action: string,
   targetId: string,
 ): Promise<unknown> {
-  return tx.securityAuditEvent.create({
-    data: {
-      actorUserId,
-      action,
-      targetType: "user",
-      targetId,
-    },
-  });
+  return tx.$executeRaw`
+    INSERT INTO security_audit_events (id, actor_user_id, action, target_type, target_id, created_at)
+    VALUES (gen_random_uuid(), ${actorUserId}::uuid, ${action}, 'user', ${targetId}::uuid, CURRENT_TIMESTAMP)
+  `;
 }
 
 function isUniqueViolation(error: unknown): boolean {

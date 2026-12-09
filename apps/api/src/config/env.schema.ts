@@ -31,6 +31,7 @@ const envSchema = z
     REDIS_TLS: z.string().optional(),
     REDIS_USERNAME: z.string().optional(),
     REDIS_PASSWORD: z.string().optional(),
+    REDIS_DB: z.string().optional(),
   })
   .superRefine((value, context) => {
     const runtime = resolveRuntime(value.NODE_ENV, value.NEXT_PUBLIC_ACT_RUNTIME, context);
@@ -93,6 +94,7 @@ export type RedisConfig = {
   host: string;
   port: number;
   tls: boolean;
+  db: number;
   username?: string;
   password?: string;
 };
@@ -125,6 +127,7 @@ export function parseEnv(source: NodeJS.ProcessEnv): ApiEnv {
     REDIS_TLS: source.REDIS_TLS,
     REDIS_USERNAME: source.REDIS_USERNAME,
     REDIS_PASSWORD: source.REDIS_PASSWORD,
+    REDIS_DB: source.REDIS_DB,
   });
   if (!parsed.success) {
     throw new Error(parsed.error.issues.map((issue) => issue.path.join(".")).join(", "));
@@ -335,6 +338,7 @@ type RedisSource = {
   REDIS_TLS?: string;
   REDIS_USERNAME?: string;
   REDIS_PASSWORD?: string;
+  REDIS_DB?: string;
 };
 
 function parseRedis(
@@ -347,7 +351,8 @@ function parseRedis(
   const tlsRaw = value.REDIS_TLS?.trim();
   const username = value.REDIS_USERNAME?.trim();
   const password = value.REDIS_PASSWORD === "" ? undefined : value.REDIS_PASSWORD;
-  const configured = Boolean(host || portRaw || tlsRaw || username || password);
+  const db = parseRedisDb(value.REDIS_DB, context);
+  const configured = Boolean(host || portRaw || tlsRaw || username || password || value.REDIS_DB !== undefined);
   if (!configured) {
     return undefined;
   }
@@ -368,16 +373,36 @@ function parseRedis(
   if (tls === undefined) {
     valid = false;
   }
-  if (!valid || !host || port === undefined || tls === undefined) {
+  if (db === undefined) {
+    valid = false;
+  }
+  if (!valid || !host || port === undefined || tls === undefined || db === undefined) {
     return undefined;
   }
   return {
     host,
     port,
     tls,
+    db,
     ...(username ? { username } : {}),
     ...(password ? { password } : {}),
   };
+}
+
+function parseRedisDb(value: string | undefined, context?: z.RefinementCtx): number | undefined {
+  if (value === undefined) {
+    return 0;
+  }
+  const trimmed = value.trim();
+  if (!/^(?:0|[1-9]|1[0-5])$/.test(trimmed)) {
+    context?.addIssue({
+      code: "custom",
+      path: ["REDIS_DB"],
+      message: "REDIS_DB must be an integer from 0 to 15",
+    });
+    return undefined;
+  }
+  return Number(trimmed);
 }
 
 function parseRedisPort(value: string | undefined, context?: z.RefinementCtx): number | undefined {

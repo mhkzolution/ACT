@@ -54,6 +54,11 @@ model RolePermission {
   @@map("role_permissions")
 }
 
+// SQL-only table in 20261206200000_doc_task_manage_admin_cs.
+// The application does not read it. A later schema diff must not drop it:
+// - doc_task_manage_reconciliation
+// - doc_task_manage_reconciliation_rollback()
+
 // SQL-only constraints in 20261201160000_phase_1b1_permission_foundation.
 // Prisma cannot represent them. A later schema diff must not drop them:
 // - users_email_normalized: CHECK (email = lower(email))
@@ -68,9 +73,42 @@ model User {
   version       Int                  @default(1)
   createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  role          Role                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  refreshTokens RefreshToken[]
-  auditEvents   SecurityAuditEvent[]
+  role                     Role                     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  refreshTokens            RefreshToken[]
+  auditEvents              SecurityAuditEvent[]
+  destinationsCreated      Destination[]            @relation("DestinationCreator")
+  destinationFieldChanges  DestinationFieldChange[] @relation("DestinationChangeActor")
+  carriersCreated          Carrier[]                @relation("CarrierCreator")
+  carrierFieldChanges      CarrierFieldChange[]     @relation("CarrierChangeActor")
+  vesselsCreated           Vessel[]                 @relation("VesselCreator")
+  vesselFieldChanges       VesselFieldChange[]      @relation("VesselChangeActor")
+  voyagesCreated           Voyage[]                 @relation("VoyageCreator")
+  voyageFieldChanges       VoyageFieldChange[]      @relation("VoyageChangeActor")
+  customersCreated         Customer[]               @relation("CustomerCreator")
+  customerFieldChanges     CustomerFieldChange[]    @relation("CustomerChangeActor")
+  shippersCreated          Shipper[]                @relation("ShipperCreator")
+  shipperFieldChanges      ShipperFieldChange[]     @relation("ShipperChangeActor")
+  consigneesCreated        Consignee[]              @relation("ConsigneeCreator")
+  consigneeFieldChanges    ConsigneeFieldChange[]   @relation("ConsigneeChangeActor")
+  contactsCreated          Contact[]                @relation("ContactCreator")
+  contactFieldChanges      ContactFieldChange[]     @relation("ContactChangeActor")
+  monthlyPoolsCreated      MonthlyPool[]            @relation("MonthlyPoolCreator")
+  monthlyPoolQuantityChanges MonthlyPoolQuantityChange[] @relation("MonthlyPoolQuantityChangeActor")
+  spareBookingsCreated     SpareBooking[]           @relation("SpareBookingCreator")
+  allocationEvents         AllocationEvent[]        @relation("AllocationEventActor")
+  allocationVoyageReplacements AllocationVoyageReplacement[] @relation("AllocationVoyageReplacementActor")
+  actualBookingsCreated    ActualBooking[]          @relation("ActualBookingCreator")
+  actualBookingsCancelled  ActualBooking[]          @relation("ActualBookingCanceller")
+  actualBookingEvents      ActualBookingEvent[]     @relation("ActualBookingEventActor")
+  actualBookingReductions  ActualBookingReduction[] @relation("ActualBookingReductionActor")
+  idempotencyRecords       IdempotencyRecord[]
+  freightBookingsCreated   FreightBooking[]             @relation("FreightBookingCreator")
+  freightBookingsCancelled FreightBooking[]             @relation("FreightBookingCanceller")
+  freightBookingFieldChanges FreightBookingFieldChange[] @relation("FreightBookingChangeActor")
+  docTasksCompleted        DocTask[]                    @relation("DocTaskCompleter")
+  docTaskFieldChanges      DocTaskFieldChange[]         @relation("DocTaskChangeActor")
+  voyageCutoffsCreated     VoyageCutoff[]               @relation("VoyageCutoffCreator")
+  voyageCutoffFieldChanges VoyageCutoffFieldChange[]    @relation("VoyageCutoffChangeActor")
 
   @@unique([email])
   @@index([roleId])
@@ -105,4 +143,875 @@ model SecurityAuditEvent {
   @@index([targetId])
   @@index([actorUserId])
   @@map("security_audit_events")
+}
+
+enum DestinationStatus {
+  active
+  inactive
+
+  @@map("destination_status")
+}
+
+enum DestinationCodeSource {
+  generated
+  manual
+
+  @@map("destination_code_source")
+}
+
+enum MonthlyPoolReferenceStatus {
+  active
+  inactive
+
+  @@map("monthly_pool_reference_status")
+}
+
+// Sequence destination_code_seq and the append-only trigger live in SQL.
+// monthly_pool_references is a Destination link only. It is not the quantity model.
+model Destination {
+  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String                   @unique
+  numericCode     Int                      @unique @map("numeric_code")
+  name            String
+  country         String
+  portCode        String?                  @unique @map("port_code")
+  portName        String?                  @map("port_name")
+  status          DestinationStatus
+  version         Int                      @default(1)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String                   @map("created_by_user_id") @db.Uuid
+  createdBy       User                     @relation("DestinationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    DestinationFieldChange[]
+  poolReferences  MonthlyPoolReference[]
+  monthlyPools    MonthlyPool[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("destinations")
+}
+
+model DestinationCodeReservation {
+  numericValue Int                   @id @map("numeric_value")
+  source       DestinationCodeSource
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("destination_code_reservations")
+}
+
+model DestinationFieldChange {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  destinationId   String      @map("destination_id") @db.Uuid
+  fieldName       String      @map("field_name")
+  previousValue   String?     @map("previous_value")
+  newValue        String?     @map("new_value")
+  actorUserId     String      @map("actor_user_id") @db.Uuid
+  reason          String
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  destination     Destination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  actor           User        @relation("DestinationChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([destinationId])
+  @@index([actorUserId])
+  @@map("destination_field_changes")
+}
+
+model MonthlyPoolReference {
+  id            String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  destinationId String                     @map("destination_id") @db.Uuid
+  status        MonthlyPoolReferenceStatus
+  createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  destination   Destination                @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+
+  @@index([destinationId])
+  @@map("monthly_pool_references")
+}
+
+enum CarrierStatus {
+  active
+  inactive
+
+  @@map("carrier_status")
+}
+
+// Append-only trigger and SQL checks live in the Carrier migration.
+model Carrier {
+  id              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String               @unique
+  name            String
+  scac            String?
+  contactName     String?              @map("contact_name")
+  email           String?
+  phone           String?
+  address         String?
+  status          CarrierStatus
+  version         Int                  @default(1)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String               @map("created_by_user_id") @db.Uuid
+  createdBy       User                 @relation("CarrierCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    CarrierFieldChange[]
+  vessels         Vessel[]
+  monthlyPools    MonthlyPool[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("carriers")
+}
+
+model CarrierFieldChange {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  carrierId     String   @map("carrier_id") @db.Uuid
+  fieldName     String   @map("field_name")
+  previousValue String?  @map("previous_value")
+  newValue      String?  @map("new_value")
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  carrier       Carrier  @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+  actor         User     @relation("CarrierChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([carrierId])
+  @@index([actorUserId])
+  @@map("carrier_field_changes")
+}
+
+enum VesselStatus {
+  active
+  inactive
+
+  @@map("vessel_status")
+}
+
+// Append-only trigger and SQL checks live in the Vessel migration.
+model Vessel {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String              @unique
+  name            String
+  carrierId       String              @map("carrier_id") @db.Uuid
+  status          VesselStatus
+  version         Int                 @default(1)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String              @map("created_by_user_id") @db.Uuid
+  carrier         Carrier             @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+  createdBy       User                @relation("VesselCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    VesselFieldChange[]
+  voyages         Voyage[]
+
+  @@index([carrierId])
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("vessels")
+}
+
+model VesselFieldChange {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  vesselId      String   @map("vessel_id") @db.Uuid
+  fieldName     String   @map("field_name")
+  previousValue String?  @map("previous_value")
+  newValue      String?  @map("new_value")
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  vessel        Vessel   @relation(fields: [vesselId], references: [id], onDelete: Restrict)
+  actor         User     @relation("VesselChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([vesselId])
+  @@index([actorUserId])
+  @@map("vessel_field_changes")
+}
+
+enum VoyageStatus {
+  active
+  inactive
+
+  @@map("voyage_status")
+}
+
+// Append-only trigger and SQL checks live in the Voyage migration.
+// Voyage does not store carrier_id. Carrier is derived through Vessel.
+// Allocation rows record which voyages a Spare Booking uses. ETD clearing does not read them.
+model Voyage {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  voyageNumber    String             @map("voyage_number")
+  vesselId        String             @map("vessel_id") @db.Uuid
+  etd             DateTime?          @db.Timestamptz(3)
+  status          VoyageStatus
+  version         Int                @default(1)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String             @map("created_by_user_id") @db.Uuid
+  vessel          Vessel             @relation(fields: [vesselId], references: [id], onDelete: Restrict)
+  createdBy       User               @relation("VoyageCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    VoyageFieldChange[]
+  freightBookings FreightBooking[]
+  cutoffs         VoyageCutoff[]
+  allocations     Allocation[]
+  replacementsFrom AllocationVoyageReplacement[] @relation("ReplacementPreviousVoyage")
+  replacementsTo   AllocationVoyageReplacement[] @relation("ReplacementNewVoyage")
+
+  @@unique([vesselId, voyageNumber])
+  @@index([vesselId])
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("voyages")
+}
+
+model VoyageFieldChange {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  voyageId      String   @map("voyage_id") @db.Uuid
+  fieldName     String   @map("field_name")
+  previousValue String?  @map("previous_value")
+  newValue      String?  @map("new_value")
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  voyage        Voyage   @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+  actor         User     @relation("VoyageChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([voyageId])
+  @@index([actorUserId])
+  @@map("voyage_field_changes")
+}
+
+enum PartyStatus {
+  active
+  inactive
+
+  @@map("party_status")
+}
+
+enum PartyCodeSource {
+  generated
+  manual
+
+  @@map("party_code_source")
+}
+
+enum ContactParentType {
+  customer
+  shipper
+  consignee
+
+  @@map("contact_parent_type")
+}
+
+model Customer {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String                @unique
+  numericCode      Int                   @unique @map("numeric_code")
+  companyName      String                @map("company_name")
+  taxId            String?               @map("tax_id")
+  afdsCustomerCode String?               @map("afds_customer_code")
+  address          String
+  subDistrict      String                @map("sub_district")
+  district         String
+  province         String
+  postalCode       String                @map("postal_code")
+  country          String
+  phone            String?
+  email            String?
+  status           PartyStatus
+  version          Int                   @default(1)
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId  String                @map("created_by_user_id") @db.Uuid
+  createdBy        User                  @relation("CustomerCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges     CustomerFieldChange[]
+  freightBookings  FreightBooking[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@index([taxId])
+  @@map("customers")
+}
+
+model CustomerCodeReservation {
+  numericValue Int             @id @map("numeric_value")
+  source       PartyCodeSource
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("customer_code_reservations")
+}
+
+model CustomerFieldChange {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  fieldName     String   @map("field_name")
+  previousValue String?  @map("previous_value")
+  newValue      String?  @map("new_value")
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  actor         User     @relation("CustomerChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+  @@index([actorUserId])
+  @@map("customer_field_changes")
+}
+
+model Shipper {
+  id              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String               @unique
+  numericCode     Int                  @unique @map("numeric_code")
+  companyName     String               @map("company_name")
+  taxId           String?              @map("tax_id")
+  address         String
+  subDistrict     String               @map("sub_district")
+  district        String
+  province        String
+  postalCode      String               @map("postal_code")
+  country         String
+  phone           String?
+  email           String?
+  status          PartyStatus
+  version         Int                  @default(1)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String               @map("created_by_user_id") @db.Uuid
+  createdBy       User                 @relation("ShipperCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    ShipperFieldChange[]
+  freightBookings FreightBooking[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("shippers")
+}
+
+model ShipperCodeReservation {
+  numericValue Int             @id @map("numeric_value")
+  source       PartyCodeSource
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("shipper_code_reservations")
+}
+
+model ShipperFieldChange {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shipperId     String  @map("shipper_id") @db.Uuid
+  fieldName     String  @map("field_name")
+  previousValue String? @map("previous_value")
+  newValue      String? @map("new_value")
+  actorUserId   String  @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  shipper       Shipper @relation(fields: [shipperId], references: [id], onDelete: Restrict)
+  actor         User    @relation("ShipperChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([shipperId])
+  @@index([actorUserId])
+  @@map("shipper_field_changes")
+}
+
+model Consignee {
+  id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String                 @unique
+  numericCode     Int                    @unique @map("numeric_code")
+  companyName     String                 @map("company_name")
+  taxId           String?                @map("tax_id")
+  address         String
+  subDistrict     String                 @map("sub_district")
+  district        String
+  province        String
+  postalCode      String                 @map("postal_code")
+  country         String
+  phone           String?
+  email           String?
+  status          PartyStatus
+  version         Int                    @default(1)
+  createdAt       DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String                 @map("created_by_user_id") @db.Uuid
+  createdBy       User                   @relation("ConsigneeCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    ConsigneeFieldChange[]
+  freightBookings FreightBooking[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("consignees")
+}
+
+model ConsigneeCodeReservation {
+  numericValue Int             @id @map("numeric_value")
+  source       PartyCodeSource
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("consignee_code_reservations")
+}
+
+model ConsigneeFieldChange {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  consigneeId   String    @map("consignee_id") @db.Uuid
+  fieldName     String    @map("field_name")
+  previousValue String?   @map("previous_value")
+  newValue      String?   @map("new_value")
+  actorUserId   String    @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  consignee     Consignee @relation(fields: [consigneeId], references: [id], onDelete: Restrict)
+  actor         User      @relation("ConsigneeChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([consigneeId])
+  @@index([actorUserId])
+  @@map("consignee_field_changes")
+}
+
+model Contact {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentType      ContactParentType  @map("parent_type")
+  parentId        String             @map("parent_id") @db.Uuid
+  contactName     String             @map("contact_name")
+  position        String?
+  department      String?
+  phone           String?
+  mobile          String?
+  email           String?
+  emailKey        String?            @map("email_key")
+  notes           String?
+  status          PartyStatus
+  version         Int                @default(1)
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String             @map("created_by_user_id") @db.Uuid
+  createdBy       User               @relation("ContactCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    ContactFieldChange[]
+  freightCustomerContacts   FreightBooking[] @relation("FreightCustomerContact")
+  freightShipperContacts    FreightBooking[] @relation("FreightShipperContact")
+  freightConsigneeContacts  FreightBooking[] @relation("FreightConsigneeContact")
+
+  @@unique([parentType, emailKey])
+  @@index([parentType, parentId])
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("contacts")
+}
+
+model ContactFieldChange {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contactId     String   @map("contact_id") @db.Uuid
+  fieldName     String   @map("field_name")
+  previousValue String?  @map("previous_value")
+  newValue      String?  @map("new_value")
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  contact       Contact  @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  actor         User     @relation("ContactChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([contactId])
+  @@index([actorUserId])
+  @@map("contact_field_changes")
+}
+
+// Quantity checks, the first-calendar-day month assumption, destination immutability,
+// and append-only history triggers live in the monthly pool migration.
+// monthly_pool_references is not this model.
+model MonthlyPool {
+  id              String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  carrierId       String                      @map("carrier_id") @db.Uuid
+  destinationId   String                      @map("destination_id") @db.Uuid
+  monthStart      DateTime                    @map("month_start") @db.Date
+  version         Int                         @default(1)
+  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String                      @map("created_by_user_id") @db.Uuid
+  carrier         Carrier                     @relation(fields: [carrierId], references: [id], onDelete: Restrict)
+  destination     Destination                 @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  createdBy       User                        @relation("MonthlyPoolCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  quantities      MonthlyPoolQuantity[]
+  quantityChanges MonthlyPoolQuantityChange[]
+  spareBookings   SpareBooking[]
+  allocations     Allocation[]
+
+  @@index([carrierId])
+  @@index([destinationId])
+  @@index([monthStart])
+  @@index([createdByUserId])
+  @@map("monthly_pools")
+}
+
+model MonthlyPoolQuantity {
+  monthlyPoolId  String      @map("monthly_pool_id") @db.Uuid
+  containerType  String      @map("container_type")
+  agreedQuantity Int         @map("agreed_quantity")
+  monthlyPool    MonthlyPool @relation(fields: [monthlyPoolId], references: [id], onDelete: Restrict)
+
+  @@id([monthlyPoolId, containerType])
+  @@map("monthly_pool_quantities")
+}
+
+model MonthlyPoolQuantityChange {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  monthlyPoolId  String      @map("monthly_pool_id") @db.Uuid
+  containerType  String      @map("container_type")
+  previousAgreed Int?        @map("previous_agreed")
+  newAgreed      Int         @map("new_agreed")
+  actorUserId    String      @map("actor_user_id") @db.Uuid
+  reason         String?
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  monthlyPool    MonthlyPool @relation(fields: [monthlyPoolId], references: [id], onDelete: Restrict)
+  actor          User        @relation("MonthlyPoolQuantityChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([monthlyPoolId])
+  @@index([actorUserId])
+  @@map("monthly_pool_quantity_changes")
+}
+
+// Pool uniqueness, pool immutability, the allocation pool match, and container checks live in SQL.
+// monthly_pool_id stays null until a later Reserve command. Destination is not stored here.
+model SpareBooking {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  monthlyPoolId   String?      @map("monthly_pool_id") @db.Uuid
+  cancelledAt     DateTime?    @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason    String?      @map("cancel_reason")
+  version         Int          @default(1)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String       @map("created_by_user_id") @db.Uuid
+  monthlyPool     MonthlyPool? @relation(fields: [monthlyPoolId], references: [id], onDelete: Restrict)
+  createdBy       User         @relation("SpareBookingCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  allocations     Allocation[]
+
+  @@index([monthlyPoolId])
+  @@index([createdByUserId])
+  @@map("spare_bookings")
+}
+
+// Reserve inserts reserved rows. Confirm, Release, and Actual Booking stay out of this command.
+model Allocation {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  spareBookingId  String       @map("spare_booking_id") @db.Uuid
+  monthlyPoolId   String       @map("monthly_pool_id") @db.Uuid
+  voyageId        String       @map("voyage_id") @db.Uuid
+  containerType   String       @map("container_type")
+  quantity        Int
+  status          String
+  actualBookingId String?      @unique @map("actual_booking_id") @db.Uuid
+  releasedAt      DateTime?    @map("released_at") @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  spareBooking    SpareBooking     @relation(fields: [spareBookingId], references: [id], onDelete: Restrict)
+  monthlyPool     MonthlyPool      @relation(fields: [monthlyPoolId], references: [id], onDelete: Restrict)
+  voyage          Voyage           @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+  actualBooking   ActualBooking?   @relation(fields: [actualBookingId], references: [id], onDelete: Restrict)
+  events          AllocationEvent[]
+  voyageReplacements AllocationVoyageReplacement[]
+  reductions      ActualBookingReduction[]
+
+  @@unique([monthlyPoolId, voyageId, containerType])
+  @@index([spareBookingId])
+  @@index([voyageId])
+  @@map("allocations")
+}
+
+model AllocationEvent {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  allocationId  String     @map("allocation_id") @db.Uuid
+  event         String
+  quantity      Int
+  actorUserId   String     @map("actor_user_id") @db.Uuid
+  reason        String?
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  allocation    Allocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  actor         User       @relation("AllocationEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([allocationId])
+  @@index([actorUserId])
+  @@map("allocation_events")
+}
+
+model AllocationVoyageReplacement {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  allocationId     String     @map("allocation_id") @db.Uuid
+  previousVoyageId String     @map("previous_voyage_id") @db.Uuid
+  newVoyageId      String     @map("new_voyage_id") @db.Uuid
+  reason           String
+  actorUserId      String     @map("actor_user_id") @db.Uuid
+  idempotencyKey   String     @map("idempotency_key")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  allocation       Allocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  previousVoyage   Voyage     @relation("ReplacementPreviousVoyage", fields: [previousVoyageId], references: [id], onDelete: Restrict)
+  newVoyage        Voyage     @relation("ReplacementNewVoyage", fields: [newVoyageId], references: [id], onDelete: Restrict)
+  actor            User       @relation("AllocationVoyageReplacementActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([allocationId])
+  @@index([actorUserId])
+  @@index([previousVoyageId])
+  @@index([newVoyageId])
+  @@map("allocation_voyage_replacements")
+}
+
+model ActualBooking {
+  id                          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  containerType               String               @map("container_type")
+  quantity                    Int
+  status                      String               @default("active")
+  cancelReason                String?              @map("cancel_reason")
+  cancelledAt                 DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  cancellationKind            String?              @map("cancellation_kind")
+  initiatedByActualBookingId  String?              @map("initiated_by_actual_booking_id") @db.Uuid
+  version                     Int                  @default(1)
+  createdAt                   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                   DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId             String               @map("created_by_user_id") @db.Uuid
+  cancelledByUserId           String?              @map("cancelled_by_user_id") @db.Uuid
+  createdBy                   User                 @relation("ActualBookingCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  cancelledBy                 User?                @relation("ActualBookingCanceller", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
+  initiatedBy                 ActualBooking?       @relation("ActualBookingCascade", fields: [initiatedByActualBookingId], references: [id], onDelete: Restrict)
+  cascadedBookings            ActualBooking[]      @relation("ActualBookingCascade")
+  allocation                  Allocation?
+  events                      ActualBookingEvent[]
+  reductions                  ActualBookingReduction[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("actual_bookings")
+}
+
+model ActualBookingEvent {
+  id                         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actualBookingId            String        @map("actual_booking_id") @db.Uuid
+  event                      String
+  containerType              String        @map("container_type")
+  quantity                   Int
+  reason                     String?
+  cancellationKind           String?       @map("cancellation_kind")
+  initiatedByActualBookingId String?       @map("initiated_by_actual_booking_id") @db.Uuid
+  actorUserId                String        @map("actor_user_id") @db.Uuid
+  createdAt                  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  actualBooking              ActualBooking @relation(fields: [actualBookingId], references: [id], onDelete: Restrict)
+  actor                      User          @relation("ActualBookingEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actualBookingId])
+  @@index([actorUserId])
+  @@map("actual_booking_events")
+}
+
+model ActualBookingReduction {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actualBookingId  String        @map("actual_booking_id") @db.Uuid
+  allocationId     String        @map("allocation_id") @db.Uuid
+  containerType    String        @map("container_type")
+  previousQuantity Int           @map("previous_quantity")
+  newQuantity      Int           @map("new_quantity")
+  returnedQuantity Int           @map("returned_quantity")
+  reason           String
+  reasonKind       String        @map("reason_kind")
+  actorUserId      String        @map("actor_user_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  actualBooking    ActualBooking @relation(fields: [actualBookingId], references: [id], onDelete: Restrict)
+  allocation       Allocation    @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  actor            User          @relation("ActualBookingReductionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actualBookingId])
+  @@index([allocationId])
+  @@index([actorUserId])
+  @@map("actual_booking_reductions")
+}
+
+model IdempotencyRecord {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  operation       String
+  idempotencyKey  String   @map("idempotency_key")
+  fingerprint     String
+  resourceId      String   @map("resource_id") @db.Uuid
+  httpStatus      Int      @map("http_status")
+  responseBody    Json     @map("response_body")
+  completedAt     DateTime @default(now()) @map("completed_at") @db.Timestamptz(3)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, operation, idempotencyKey])
+  @@index([userId])
+  @@index([resourceId])
+  @@map("idempotency_records")
+}
+
+enum FreightBookingStatus {
+  draft
+  cancelled
+
+  @@map("freight_booking_status")
+}
+
+enum DocTaskType {
+  si
+  vgm
+  bl
+
+  @@map("doc_task_type")
+}
+
+enum DocTaskStatus {
+  pending
+  completed
+  cancelled
+
+  @@map("doc_task_status")
+}
+
+// Partial unique index freight_bookings_active_booking_number_key,
+// snapshot and cancellation checks, and append-only history triggers
+// are SQL-only in 20261206210000_freight_booking_foundation.
+model FreightBooking {
+  id                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingNumber           String?              @map("booking_number")
+  status                  FreightBookingStatus @default(draft)
+  customerId              String               @map("customer_id") @db.Uuid
+  shipperId               String?              @map("shipper_id") @db.Uuid
+  consigneeId             String?              @map("consignee_id") @db.Uuid
+  voyageId                String               @map("voyage_id") @db.Uuid
+  customerContactId       String?              @map("customer_contact_id") @db.Uuid
+  shipperContactId        String?              @map("shipper_contact_id") @db.Uuid
+  consigneeContactId      String?              @map("consignee_contact_id") @db.Uuid
+  customerContactName     String?              @map("customer_contact_name")
+  customerContactEmail    String?              @map("customer_contact_email")
+  customerContactPhone    String?              @map("customer_contact_phone")
+  shipperContactName      String?              @map("shipper_contact_name")
+  shipperContactEmail     String?              @map("shipper_contact_email")
+  shipperContactPhone     String?              @map("shipper_contact_phone")
+  consigneeContactName    String?              @map("consignee_contact_name")
+  consigneeContactEmail   String?              @map("consignee_contact_email")
+  consigneeContactPhone   String?              @map("consignee_contact_phone")
+  version                 Int                  @default(1)
+  cancelReason            String?              @map("cancel_reason")
+  cancelledAt             DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  cancelledByUserId       String?              @map("cancelled_by_user_id") @db.Uuid
+  createdAt               DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId         String               @map("created_by_user_id") @db.Uuid
+  customer                Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  shipper                 Shipper?             @relation(fields: [shipperId], references: [id], onDelete: Restrict)
+  consignee               Consignee?           @relation(fields: [consigneeId], references: [id], onDelete: Restrict)
+  voyage                  Voyage               @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+  customerContact         Contact?             @relation("FreightCustomerContact", fields: [customerContactId], references: [id], onDelete: Restrict)
+  shipperContact          Contact?             @relation("FreightShipperContact", fields: [shipperContactId], references: [id], onDelete: Restrict)
+  consigneeContact        Contact?             @relation("FreightConsigneeContact", fields: [consigneeContactId], references: [id], onDelete: Restrict)
+  createdBy               User                 @relation("FreightBookingCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  cancelledBy             User?                @relation("FreightBookingCanceller", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
+  tasks                   DocTask[]
+  fieldChanges            FreightBookingFieldChange[]
+
+  @@index([customerId])
+  @@index([shipperId])
+  @@index([consigneeId])
+  @@index([voyageId])
+  @@index([customerContactId])
+  @@index([shipperContactId])
+  @@index([consigneeContactId])
+  @@index([status])
+  @@index([createdByUserId])
+  @@map("freight_bookings")
+}
+
+model DocTask {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  freightBookingId   String        @map("freight_booking_id") @db.Uuid
+  taskType           DocTaskType   @map("task_type")
+  status             DocTaskStatus @default(pending)
+  completedOn        DateTime?     @map("completed_on") @db.Date
+  documentNumber     String?       @map("document_number")
+  remarks            String?
+  completedAt        DateTime?     @map("completed_at") @db.Timestamptz(3)
+  completedByUserId  String?       @map("completed_by_user_id") @db.Uuid
+  version            Int           @default(1)
+  freightBooking     FreightBooking @relation(fields: [freightBookingId], references: [id], onDelete: Restrict)
+  completedBy        User?         @relation("DocTaskCompleter", fields: [completedByUserId], references: [id], onDelete: Restrict)
+  fieldChanges       DocTaskFieldChange[]
+
+  @@unique([freightBookingId, taskType])
+  @@index([freightBookingId])
+  @@index([completedByUserId])
+  @@map("doc_tasks")
+}
+
+model FreightBookingFieldChange {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  freightBookingId String         @map("freight_booking_id") @db.Uuid
+  fieldName        String         @map("field_name")
+  previousValue    String?        @map("previous_value")
+  newValue         String?        @map("new_value")
+  actorUserId      String         @map("actor_user_id") @db.Uuid
+  reason           String
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  freightBooking   FreightBooking @relation(fields: [freightBookingId], references: [id], onDelete: Restrict)
+  actor            User           @relation("FreightBookingChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([freightBookingId])
+  @@index([actorUserId])
+  @@map("freight_booking_field_changes")
+}
+
+model DocTaskFieldChange {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  docTaskId     String   @map("doc_task_id") @db.Uuid
+  fieldName     String   @map("field_name")
+  previousValue String?  @map("previous_value")
+  newValue      String?  @map("new_value")
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  docTask       DocTask  @relation(fields: [docTaskId], references: [id], onDelete: Restrict)
+  actor         User     @relation("DocTaskChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([docTaskId])
+  @@index([actorUserId])
+  @@map("doc_task_field_changes")
+}
+
+// The non-unique (voyage_id, cutoff_type) index, history triggers, and grants
+// are SQL-only in 20261206220000_voyage_cutoff_foundation.
+enum CutoffType {
+  cy
+  si_esi
+  vgm
+
+  @@map("cutoff_type")
+}
+
+enum CutoffSource {
+  manual
+  system
+
+  @@map("cutoff_source")
+}
+
+model VoyageCutoff {
+  id              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  voyageId        String                    @map("voyage_id") @db.Uuid
+  cutoffType      CutoffType                @map("cutoff_type")
+  cutoffAt        DateTime                  @map("cutoff_at") @db.Timestamptz(3)
+  version         Int                       @default(1)
+  deletedAt       DateTime?                 @map("deleted_at") @db.Timestamptz(3)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdByUserId String                    @map("created_by_user_id") @db.Uuid
+  voyage          Voyage                    @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+  createdBy       User                      @relation("VoyageCutoffCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  fieldChanges    VoyageCutoffFieldChange[]
+
+  @@index([voyageId, cutoffType])
+  @@index([voyageId])
+  @@index([createdByUserId])
+  @@map("voyage_cutoffs")
+}
+
+model VoyageCutoffFieldChange {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  voyageCutoffId String       @map("voyage_cutoff_id") @db.Uuid
+  fieldName      String       @map("field_name")
+  previousValue  String?      @map("previous_value")
+  newValue       String?      @map("new_value")
+  reason         String
+  actorUserId    String       @map("actor_user_id") @db.Uuid
+  source         CutoffSource
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  voyageCutoff   VoyageCutoff @relation(fields: [voyageCutoffId], references: [id], onDelete: Restrict)
+  actor          User         @relation("VoyageCutoffChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([voyageCutoffId])
+  @@index([actorUserId])
+  @@map("voyage_cutoff_field_changes")
 }

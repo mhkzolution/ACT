@@ -12,6 +12,11 @@ import { buildOpenApiConfig } from "./openapi-config";
 
 config({ path: resolve(process.cwd(), "../../.env") });
 
+if (process.env.MIGRATE_DATABASE_URL || process.env.TEST_DATABASE_URL || process.env.SHADOW_DATABASE_URL) {
+  pino({ level: "fatal" }).fatal("the API accepts DATABASE_URL only");
+  process.exit(1);
+}
+
 async function bootstrap(): Promise<void> {
   let env: ReturnType<typeof parseEnv>;
   try {

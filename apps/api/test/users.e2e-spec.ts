@@ -10,6 +10,7 @@ import { hashRefreshToken } from "../src/auth/refresh-token";
 import { AppModule } from "../src/app.module";
 import { configureApp } from "../src/configure-app";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { deleteUserByEmail, ownerDb } from "./test-owner";
 
 const FORBIDDEN = { statusCode: 403, message: "Forbidden" };
 const UNAUTHORIZED = { statusCode: 401, message: "Unauthorized" };
@@ -55,7 +56,7 @@ describe("user listing and role catalog", () => {
 
   afterAll(async () => {
     for (const email of createdEmails) {
-      await removeUser(prisma, email);
+      await deleteUserByEmail(email);
     }
     await redis.quit();
     await app.close();
@@ -168,7 +169,7 @@ describe("user listing and role catalog", () => {
     const stored = await prisma.user.findUniqueOrThrow({ where: { email }, include: { role: true } });
     expect(stored.role.code).toBe("DOC");
     expect(stored.passwordHash).not.toBe(password);
-    const audit = await prisma.securityAuditEvent.findMany({ where: { targetId: stored.id } });
+    const audit = await (await ownerDb()).securityAuditEvent.findMany({ where: { targetId: stored.id } });
     expect(audit).toEqual([
       expect.objectContaining({
         actorUserId: adminId,
@@ -185,7 +186,7 @@ describe("user listing and role catalog", () => {
       .send({ email, password, role: "CS" });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body).toEqual(EMAIL_CONFLICT);
-    expect(await prisma.securityAuditEvent.count({ where: { targetId: stored.id } })).toBe(1);
+    expect(await (await ownerDb()).securityAuditEvent.count({ where: { targetId: stored.id } })).toBe(1);
     const superAdmin = await createUser(prisma, "super", "SUPER_ADMIN", "active", "users-password-value");
     createdEmails.push(superAdmin.email);
     const superToken = await login(app, superAdmin.email, "users-password-value");
@@ -216,7 +217,7 @@ describe("user listing and role catalog", () => {
     expect(stale.status).toBe(409);
     expect(stale.body).toEqual(VERSION_CONFLICT);
     expect(await prisma.user.findUnique({ where: { email: nextEmail } })).toBeNull();
-    expect(await prisma.securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(0);
+    expect(await (await ownerDb()).securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(0);
 
     const missing = await request(app.getHttpServer())
       .patch("/api/v1/users/00000000-0000-4000-8000-000000000099")
@@ -232,7 +233,7 @@ describe("user listing and role catalog", () => {
     expect(updated.status).toBe(200);
     expect(updated.body).toMatchObject({ email: nextEmail, version: 2, role: "CS", status: "active" });
     createdEmails.push(nextEmail);
-    const audits = await prisma.securityAuditEvent.findMany({
+    const audits = await (await ownerDb()).securityAuditEvent.findMany({
       where: { targetId: original.id, action: "user.update" },
     });
     expect(audits).toHaveLength(1);
@@ -267,7 +268,7 @@ describe("user listing and role catalog", () => {
     createdEmails.push(winner?.body.email as string);
     const finalUser = await prisma.user.findUniqueOrThrow({ where: { id: original.id } });
     expect(finalUser.version).toBe(3);
-    expect(await prisma.securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(2);
+    expect(await (await ownerDb()).securityAuditEvent.count({ where: { targetId: original.id, action: "user.update" } })).toBe(2);
   });
 
   it("deactivates and activates a user without leaking tokens", async () => {
@@ -295,7 +296,7 @@ describe("user listing and role catalog", () => {
         where: { tokenHash: hashRefreshToken(session.body.refreshToken as string) },
       }),
     ).toMatchObject({ revokedAt: null });
-    expect(await prisma.securityAuditEvent.count({ where: { targetId: user.id, action: "user.deactivate" } })).toBe(0);
+    expect(await (await ownerDb()).securityAuditEvent.count({ where: { targetId: user.id, action: "user.deactivate" } })).toBe(0);
 
     const deactivated = await request(app.getHttpServer())
       .post(`/api/v1/users/${user.id}/deactivate`)
@@ -313,7 +314,7 @@ describe("user listing and role catalog", () => {
       where: { tokenHash: hashRefreshToken(otherSession.body.refreshToken as string) },
     });
     expect(kept.revokedAt).toBeNull();
-    const deactivateAudits = await prisma.securityAuditEvent.findMany({
+    const deactivateAudits = await (await ownerDb()).securityAuditEvent.findMany({
       where: { targetId: user.id, action: "user.deactivate" },
     });
     expect(deactivateAudits).toHaveLength(1);
@@ -339,7 +340,7 @@ describe("user listing and role catalog", () => {
         })
       ).revokedAt,
     ).not.toBeNull();
-    expect(await prisma.securityAuditEvent.count({ where: { targetId: user.id, action: "user.activate" } })).toBe(1);
+    expect(await (await ownerDb()).securityAuditEvent.count({ where: { targetId: user.id, action: "user.activate" } })).toBe(1);
 
     const changed = await request(app.getHttpServer())
       .put(`/api/v1/users/${user.id}/role`)
@@ -355,7 +356,7 @@ describe("user listing and role catalog", () => {
         })
       ).revokedAt,
     ).toBeNull();
-    expect(await prisma.securityAuditEvent.count({ where: { targetId: user.id, action: "user.role" } })).toBe(1);
+    expect(await (await ownerDb()).securityAuditEvent.count({ where: { targetId: user.id, action: "user.role" } })).toBe(1);
     const invalid = await request(app.getHttpServer())
       .put(`/api/v1/users/${user.id}/role`)
       .set("Authorization", `Bearer ${adminToken}`)
@@ -425,20 +426,4 @@ async function createUser(
     },
   });
   return { id: user.id, email };
-}
-
-async function removeUser(prisma: PrismaService, email: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return;
-  }
-  await prisma.securityAuditEvent.deleteMany({
-    where: { OR: [{ actorUserId: user.id }, { targetId: user.id }] },
-  });
-  await prisma.refreshToken.updateMany({
-    where: { userId: user.id },
-    data: { replacedById: null },
-  });
-  await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-  await prisma.user.delete({ where: { id: user.id } });
 }

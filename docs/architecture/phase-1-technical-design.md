@@ -5,7 +5,7 @@
 **Sources:** `docs/requirements/requirements-and-architecture.md`, `docs/requirements/permission-matrix.md`, and the Phase 0 code.  
 **This document does not change application code, Prisma schema, or migrations.**
 
-`permission-matrix.md` is the authoritative permission source from Phase 1 onward. This design does not add business rules. A cell marked **ยังไม่ระบุ** is not stored as allow or deny. Open question 13, DOC Contact management, stays open.
+`permission-matrix.md` is the authoritative permission source from Phase 1 onward. This design does not add business rules. A cell marked **ยังไม่ระบุ** is not stored as allow or deny. Historical question, preserved from this design: open question 13 asked what DOC Contact management was allowed, and this design left it open. The current Contact Master resolution is binding rule 6 in `docs/requirements/permission-matrix.md`: DOC may view Contacts and Contact details, and DOC may not create, edit, change status, or view Contact history.
 
 ## 1. Existing architecture
 
@@ -37,9 +37,10 @@ Permission rules reused without restatement of each cell:
 - Admin manages Booking and Spare Space the same way CS does.
 - Super Admin inherits every confirmed permission of Admin, CS, and DOC, and also manages System Settings, Security, and Database.
 - DOC can view Booking and Spare Space and cannot edit them.
-- DOC can manage Destination and Cut-off.
+- Historical Phase 1 statement, 1 December 2026, superseded for Destination: DOC can manage Destination and Cut-off. Destination history can be viewed by every role.
+- Current Destination rule, 3 December 2026: DOC is read-only for Destination and can still manage Cut-off. Cut-off is a separate permission. Destination history is permanent and can be viewed by Super Admin and Admin only. CS and DOC cannot view it. The current cells are in `docs/requirements/permission-matrix.md`.
 - Destination import and export are confirmed for Admin and Super Admin only, and confirmed absent for CS and DOC.
-- Destination history can be viewed by every role and exported by none.
+- Destination history cannot be exported by any role.
 - Only matrix marks **จัดการ**, **ดู**, and **ไม่มี** may become stored entries.
 
 Business modules for Booking, Spare Space, Destination, Cut-off, and DOC Tasks are not built in Phase 1. Their confirmed permission keys are registered so later modules can attach a guard without a new permission model.
@@ -75,7 +76,7 @@ Evaluation order for Super Admin:
 
 A later `manage` or `view` cell for Admin, CS, or DOC extends Super Admin only when the Super Admin cell is still **ยังไม่ระบุ**. A later explicit Super Admin **ไม่มี** stays a direct `deny`.
 
-Direct stored entries for the current matrix. A dash means **ยังไม่ระบุ** and is not a row. Super Admin effective is the result after the rules above.
+The table below is the Phase 1 permission seed recorded before the 3 December 2026 Destination amendment. It is kept as the historical record. It is not the current permission matrix. Current Destination cells are in `docs/requirements/permission-matrix.md`. A dash means **ยังไม่ระบุ** and is not a row. Super Admin effective is the result after the rules above, applied to this historical seed.
 
 | Key | Super Admin direct | Admin | CS | DOC | Super Admin effective |
 |-----|--------------------|-------|----|-----|------------------------|
@@ -100,13 +101,17 @@ Direct stored entries for the current matrix. A dash means **ยังไม่�
 
 `booking.view` and `spare_space.view` use `manage` for Super Admin, Admin, and CS because those matrix cells are **จัดการ**, which includes viewing. DOC stays `view`. DOC's `deny` on `booking.update` and `spare_space.update` is stored only for DOC. It is not copied onto Super Admin, whose direct cell is `manage`.
 
-`destination.create_update` covers adding and editing a Destination. It does not grant deletion. The requirements forbid deleting a Destination for every role, so no `destination.delete` key is created.
+`destination.create_update` covers adding and editing ordinary Destination fields. It does not grant deletion, Destination Code editing, or Destination history. The requirements forbid deleting a Destination for every role, so no `destination.delete` key is created.
+
+On 3 December 2026 the Destination implementation amended the seed. DOC `destination.create_update` is deny. `destination.view` is view for all four roles. `destination.code_update` is manage for Super Admin and Admin, and deny for CS and DOC. `destination_history.view` is deny for CS and DOC. Super Admin keeps its own direct grants. The table above is the Phase 1 seed before that amendment. The current cells are in `docs/requirements/permission-matrix.md`.
 
 Cut-off create, edit, and delete are three keys. The matrix confirms all three for every role. `cutoff.create` does not grant edit or delete. None of the three keys grants an action on Booking, Spare Space, Destination, or any other resource. There is no generic `cutoff.manage` key.
 
+Current rule, 6 December 2026: CO-03 denies create, edit, and delete on an inactive Voyage for every role and still allows view. That limit is a business rule on the three existing keys. No `cutoff.view` key is added. FB-04 includes Freight Booking cancellation in `booking.update`. FB-06 sets Admin and CS `doc_task.manage` to manage in the current matrix. FB-07 includes Booking history in `booking.view`. The seed table above is still the Phase 1 seed: Admin and CS remain omitted there for `doc_task.manage`. The current cells are in `docs/requirements/permission-matrix.md` and `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. This seed file is not rewritten. The new-migration reconciliation is specified in `docs/architecture/customer-uat-technical-design.md`.
+
 An effect named `manage` authorizes only the verb in that key. It does not authorize a different verb or a different resource.
 
-The summary row "Master Data" is not a permission key. There is no `master_data.manage` entry. Shipper, Consignee, Carrier, Vessel, Voyage, and Contact are not seeded. DOC Contact stays open question 13. Customer management is stored because that matrix row is specific.
+The summary row "Master Data" is not a permission key. There is no `master_data.manage` entry. Historical Phase 1 seed statement: Shipper, Consignee, Carrier, Vessel, Voyage, and Contact are not seeded, and DOC Contact stays open question 13. Customer management is stored because that matrix row is specific. The current Master and CRM cells, and the Contact Master resolution of open question 13, are in `docs/requirements/permission-matrix.md`.
 
 A permission key that is not in this list is not created. Adding one later is an insert into `permissions` and `role_permissions` after the matrix is updated. The evaluation function does not change.
 
@@ -454,12 +459,12 @@ These remain open. This reconciliation does not choose a value for them.
 | Who besides Admin and Super Admin may manage users | CS and DOC are **ยังไม่ระบุ**. |
 | Who may list permissions besides Super Admin | Only `security.manage` is confirmed. The route is implemented in `de3d053668c2dce8ee9e563cfbca8f75bd7d055f` and still requires that grant. No other role is approved here. |
 | Maximum user-list page size | The default page size and sort are approved. A maximum is not specified. |
-| Security-audit retention | Destination history retention is five years. That period is not confirmed for security events. |
-| DOC Contact permission | Open question 13. |
+| Security-audit retention | Historical premise, superseded for Destination: Destination history retention was described as five years. Current Destination history retention is permanent, in the permission matrix and requirements §6.6. The retention period for security events is still not confirmed. |
+| DOC Contact permission | Historical question: open question 13. Current Contact Master resolution: binding rule 6 in `docs/requirements/permission-matrix.md`. |
 | Production domain, certificate, proxy, and VPN | Open questions 9 and 10. |
 | Staging and production Redis host, port, ACL credentials, trusted proxy CIDRs, and HMAC secrets | Supplied by each environment. This repository does not name them. The authentication policy already records `REDIS_TLS=true` for production when Redis is configured, and a network-specific TLS value for staging. That record is not a production rollout approval. |
 | Abuse Protection production rollout | The behavior is committed. Deployment beyond local development and CI has no approval. |
-| Cancelling a Booking, other master edits, and DOC Task access for Admin and CS | Listed as outside the matrix. |
+| Cancelling a Booking, other master edits, and DOC Task access for Admin and CS | Historical: these were outside the matrix. Current Freight Booking cancellation and Admin and CS DOC Task access are FB-04 and FB-06 in `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. Actual Booking full cancellation is FD-S17, DECIDED / CLOSED on 8 December 2026. The Phase 1 seed was not changed. |
 
 ## 5. Risks
 
@@ -500,15 +505,15 @@ Each seed row is compared with `docs/requirements/permission-matrix.md`. A dash 
 | Destination Import/Export | `destination.import_export`: Super Admin and Admin `manage`; CS and DOC `deny` | Matches. |
 | ประวัติ Destination ดู | `destination_history.view` `view` for all four roles | Matches. |
 | ประวัติ Destination Export | `destination_history.export` `deny` for Super Admin, Admin, CS, and DOC | Matches. Super Admin's explicit **ไม่มี** is preserved. |
-| Cut-off เพิ่ม แก้ไข ลบ | `cutoff.create`, `cutoff.update`, and `cutoff.delete`, each `manage` for all four roles | Matches the three confirmed verbs. No generic `cutoff.manage`. |
-| DOC Tasks | `doc_task.manage`: Super Admin and DOC `manage`; Admin and CS omitted | Matches. Those omissions are not `deny`. |
+| Cut-off เพิ่ม แก้ไข ลบ | `cutoff.create`, `cutoff.update`, and `cutoff.delete`, each `manage` for all four roles | Matches the three confirmed verbs. No generic `cutoff.manage`. CO-03, 6 December 2026, adds an inactive-Voyage business rule and does not change these seed effects. |
+| DOC Tasks | `doc_task.manage`: Super Admin and DOC `manage`; Admin and CS omitted | Matches the Phase 1 seed. The current matrix grants Admin and CS under FB-06. The seed was not changed with that decision. The omissions in this seed are not `deny`. |
 | ตั้งค่า Notification และผู้รับ | `notification_settings.manage`: Super Admin and Admin `manage`; CS and DOC omitted | Matches. |
 
 Checks required by this revision:
 
 - No **ยังไม่ระบุ** cell is stored as `manage`, `view`, or `deny`.
 - `master_data.manage` is not a key.
-- Open question 13 has no Contact permission key.
+- Historical check from this revision: open question 13 had no Contact permission key. The current Contact Master permission is binding rule 6 in `docs/requirements/permission-matrix.md`.
 - Phase 1 registers Booking and Spare Space keys and does not attach product guards or product endpoints for them.
 
 ## 8. Revision record

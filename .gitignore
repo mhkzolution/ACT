@@ -5,6 +5,12 @@ coverage
 .env
 .env.test
 .env.local
+.env.migrate
+.env.admin
+.env.uat
+.env.uat.migrate
+.env.uat.accounts
+.ci-db/
 docker-compose.override.yml
 apps/api/src/generated
 *.tsbuildinfo

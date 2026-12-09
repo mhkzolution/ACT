@@ -23,7 +23,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://act:act@localhost:5432/act?schema=public
       API_PORT: "3001"
       WEB_ORIGIN: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:3001
@@ -42,9 +41,14 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @act/api exec prisma generate
-      - run: pnpm --filter @act/api exec prisma migrate deploy
-      # appendfsync everysec can lose about the last second of writes.
+      - name: Bootstrap non-superuser roles
+        env:
+          ADMIN_DATABASE_URL: postgresql://act:act@localhost:5432/act?schema=public
+        run: node scripts/bootstrap-database-security.mjs --ci
+      - name: Migrate the disposable application database
+        run: node scripts/prisma-deploy.mjs .ci-db/migrate.url
+      - name: Migrate the disposable test database
+        run: node scripts/prisma-deploy.mjs .ci-db/test-owner.url
       - name: Start Redis
         run: |
           docker run -d --name act-redis -p 6379:6379 redis:7-alpine \
@@ -55,9 +59,17 @@ jobs:
             sleep 1
           done
           exit 1
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm openapi:generate
-      - run: git diff --exit-code -- packages/api-client
-      - run: pnpm build
+      - name: Lint, typecheck, test, and build
+        run: |
+          set -a
+          . ./.ci-db/runtime.url
+          . ./.ci-db/test-owner.url
+          set +a
+          unset MIGRATE_DATABASE_URL SHADOW_DATABASE_URL ADMIN_DATABASE_URL
+          pnpm --filter @act/api exec prisma generate
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm openapi:generate
+          git diff --exit-code -- packages/api-client
+          pnpm build

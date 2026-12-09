@@ -31,6 +31,20 @@ describe("memory session", () => {
     expect(memory.readSession()).toBeNull();
   });
 
+  it("notifies subscribers when the session is saved or cleared", async () => {
+    const { saveSession, clearSession, subscribeSession, readSession } = await import("./session-memory");
+    const seen: Array<string | null> = [];
+    const unsubscribe = subscribeSession(() => {
+      seen.push(readSession()?.accessToken ?? null);
+    });
+    saveSession({ accessToken: "access", refreshToken: "refresh" });
+    clearSession();
+    unsubscribe();
+    saveSession({ accessToken: "later", refreshToken: "refresh" });
+    expect(seen).toEqual(["access", null]);
+    clearSession();
+  });
+
   it("requires login again after a reload", async () => {
     vi.resetModules();
     const first = await import("./session-memory");

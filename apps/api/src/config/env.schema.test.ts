@@ -230,7 +230,31 @@ describe("parseEnv", () => {
       host: "127.0.0.1",
       port: 6379,
       tls: false,
+      db: 0,
     });
+  });
+
+  it("defaults a missing redis database to 0 and accepts an explicit database", () => {
+    const redis = {
+      ...withHmac(base),
+      REDIS_HOST: "127.0.0.1",
+      REDIS_PORT: "6379",
+    };
+    expect(parseEnv(redis).redis?.db).toBe(0);
+    expect(parseEnv({ ...redis, REDIS_DB: "0" }).redis?.db).toBe(0);
+    expect(parseEnv({ ...redis, REDIS_DB: "1" }).redis?.db).toBe(1);
+    expect(parseEnv({ ...redis, REDIS_DB: "15" }).redis?.db).toBe(15);
+  });
+
+  it("rejects a redis database outside the standalone range", () => {
+    const redis = {
+      ...withHmac(base),
+      REDIS_HOST: "127.0.0.1",
+      REDIS_PORT: "6379",
+    };
+    for (const database of ["-1", "16", "1.5", "01", "db", ""]) {
+      expect(() => parseEnv({ ...redis, REDIS_DB: database })).toThrow(/REDIS_DB/);
+    }
   });
 
   it("rejects a malformed redis port or tls flag", () => {
@@ -273,6 +297,7 @@ describe("parseEnv", () => {
       host: "redis.internal",
       port: 6379,
       tls: true,
+      db: 0,
       username: "act",
       password: "production-redis-password-not-a-placeholder",
     });

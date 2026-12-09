@@ -1,0 +1,50 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import type { AuthenticatedRequest } from "../auth/access-token.guard";
+import { allows, type EffectivePermission } from "../permissions/effective-permission";
+
+type AccessLevel = "view" | "manage";
+
+function requirePermission(
+  request: AuthenticatedRequest,
+  key: string,
+  level: AccessLevel,
+): boolean {
+  if (!request.auth) {
+    throw new UnauthorizedException({ statusCode: 401, message: "Unauthorized" });
+  }
+  const effect: EffectivePermission = request.auth.permissions[key] ?? "missing";
+  if (!allows(effect, level)) {
+    throw new ForbiddenException({ statusCode: 403, message: "Forbidden" });
+  }
+  return true;
+}
+
+@Injectable()
+export class VoyageViewGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    return requirePermission(request, "voyage.view", "view");
+  }
+}
+
+@Injectable()
+export class VoyageUpdateGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    return requirePermission(request, "voyage.create_update", "manage");
+  }
+}
+
+@Injectable()
+export class VoyageHistoryGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    return requirePermission(request, "voyage_history.view", "view");
+  }
+}

@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,6 +7,7 @@ import {
   effectivePermission,
   type RolePermissionRow,
 } from "../src/permissions/effective-permission";
+import { deleteUserByEmail, ownerDb } from "./test-owner";
 
 const CONFIRMED_KEYS = [
   "system_settings.manage",
@@ -20,9 +20,35 @@ const CONFIRMED_KEYS = [
   "spare_space.view",
   "spare_space.update",
   "destination.create_update",
+  "destination.view",
+  "destination.code_update",
   "destination.import_export",
   "destination_history.view",
   "destination_history.export",
+  "carrier.view",
+  "carrier.create_update",
+  "carrier_history.view",
+  "vessel.view",
+  "vessel.create_update",
+  "vessel_history.view",
+  "voyage.view",
+  "voyage.create_update",
+  "voyage_history.view",
+  "customer.view",
+  "customer.create_update",
+  "customer.code_update",
+  "customer_history.view",
+  "shipper.view",
+  "shipper.create_update",
+  "shipper.code_update",
+  "shipper_history.view",
+  "consignee.view",
+  "consignee.create_update",
+  "consignee.code_update",
+  "consignee_history.view",
+  "contact.view",
+  "contact.create_update",
+  "contact_history.view",
   "cutoff.create",
   "cutoff.update",
   "cutoff.delete",
@@ -80,7 +106,7 @@ function expectSqlOnlyConstraints(
 }
 
 async function loadRows(): Promise<RolePermissionRow[]> {
-  const rows = await prisma.rolePermission.findMany({
+  const rows = await (await ownerDb()).rolePermission.findMany({
     include: { role: true, permission: true },
   });
   return rows.map((row) => ({
@@ -119,7 +145,7 @@ describe("permission foundation", () => {
     expect(permissions.some((permission) => permission.key === "master_data.manage")).toBe(
       false,
     );
-    expect(permissions.some((permission) => permission.key.includes("contact"))).toBe(
+    expect(permissions.some((permission) => permission.key === "contact.manage")).toBe(
       false,
     );
     expect(permissions.some((permission) => permission.key === "cutoff.manage")).toBe(
@@ -132,8 +158,6 @@ describe("permission foundation", () => {
     const unspecified = [
       ["CS", "users.manage"],
       ["DOC", "users.manage"],
-      ["ADMIN", "doc_task.manage"],
-      ["CS", "doc_task.manage"],
       ["DOC", "customer.manage"],
     ] as const;
     for (const [roleCode, permissionKey] of unspecified) {
@@ -141,6 +165,13 @@ describe("permission foundation", () => {
       expect(
         rows.some((row) => row.roleCode === roleCode && row.permissionKey === permissionKey),
       ).toBe(false);
+    }
+  });
+
+  it("grants doc_task.manage to ADMIN and CS", async () => {
+    const rows = await loadRows();
+    for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
+      expect(effectivePermission(rows, roleCode, "doc_task.manage")).toBe("manage");
     }
   });
 
@@ -182,13 +213,65 @@ describe("permission foundation", () => {
     expect(effectivePermission(rows, "CS", "destination.import_export")).toBe("deny");
     expect(effectivePermission(rows, "DOC", "destination.import_export")).toBe("deny");
     expect(effectivePermission(rows, "CS", "destination.create_update")).toBe("manage");
+    expect(effectivePermission(rows, "DOC", "destination.create_update")).toBe("deny");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "destination.view")).toBe("view");
+    expect(effectivePermission(rows, "DOC", "destination.view")).toBe("view");
+    expect(effectivePermission(rows, "ADMIN", "destination.code_update")).toBe("manage");
+    expect(effectivePermission(rows, "CS", "destination.code_update")).toBe("deny");
+    expect(effectivePermission(rows, "DOC", "destination.code_update")).toBe("deny");
+    expect(effectivePermission(rows, "ADMIN", "destination_history.view")).toBe("view");
+    expect(effectivePermission(rows, "CS", "destination_history.view")).toBe("deny");
+    expect(effectivePermission(rows, "DOC", "destination_history.view")).toBe("deny");
     expect(
       rows.some((row) => row.permissionKey === "destination.delete"),
     ).toBe(false);
   });
 
+  it("follows the carrier matrix", async () => {
+    const rows = await loadRows();
+    for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
+      expect(effectivePermission(rows, roleCode, "carrier.view")).toBe("view");
+    }
+    expect(effectivePermission(rows, "CS", "carrier.create_update")).toBe("manage");
+    expect(effectivePermission(rows, "DOC", "carrier.create_update")).toBe("deny");
+    expect(effectivePermission(rows, "ADMIN", "carrier_history.view")).toBe("view");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "carrier_history.view")).toBe("view");
+    expect(effectivePermission(rows, "CS", "carrier_history.view")).toBe("deny");
+    expect(effectivePermission(rows, "DOC", "carrier_history.view")).toBe("deny");
+    expect(rows.some((row) => row.permissionKey === "carrier.delete")).toBe(false);
+  });
+
+  it("follows the vessel matrix", async () => {
+    const rows = await loadRows();
+    for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
+      expect(effectivePermission(rows, roleCode, "vessel.view")).toBe("view");
+    }
+    expect(effectivePermission(rows, "CS", "vessel.create_update")).toBe("manage");
+    expect(effectivePermission(rows, "DOC", "vessel.create_update")).toBe("deny");
+    expect(effectivePermission(rows, "ADMIN", "vessel_history.view")).toBe("view");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "vessel_history.view")).toBe("view");
+    expect(effectivePermission(rows, "CS", "vessel_history.view")).toBe("deny");
+    expect(effectivePermission(rows, "DOC", "vessel_history.view")).toBe("deny");
+    expect(rows.some((row) => row.permissionKey === "vessel.delete")).toBe(false);
+  });
+
+  it("follows the voyage matrix", async () => {
+    const rows = await loadRows();
+    for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
+      expect(effectivePermission(rows, roleCode, "voyage.view")).toBe("view");
+    }
+    expect(effectivePermission(rows, "CS", "voyage.create_update")).toBe("manage");
+    expect(effectivePermission(rows, "DOC", "voyage.create_update")).toBe("deny");
+    expect(effectivePermission(rows, "ADMIN", "voyage_history.view")).toBe("view");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "voyage_history.view")).toBe("view");
+    expect(effectivePermission(rows, "CS", "voyage_history.view")).toBe("deny");
+    expect(effectivePermission(rows, "DOC", "voyage_history.view")).toBe("deny");
+    expect(rows.some((row) => row.permissionKey === "voyage.delete")).toBe(false);
+    expect(rows.some((row) => row.permissionKey === "voyage.vessel_change")).toBe(false);
+  });
+
   it("inherits a grant only when Super Admin has no direct cell", async () => {
-    const permission = await prisma.permission.create({
+    const permission = await (await ownerDb()).permission.create({
       data: {
         key: "future.review",
         resource: "future",
@@ -196,7 +279,7 @@ describe("permission foundation", () => {
       },
     });
     const cs = await prisma.role.findUniqueOrThrow({ where: { code: "CS" } });
-    await prisma.rolePermission.create({
+    await (await ownerDb()).rolePermission.create({
       data: {
         roleId: cs.id,
         permissionId: permission.id,
@@ -211,13 +294,13 @@ describe("permission foundation", () => {
         true,
       );
     } finally {
-      await prisma.rolePermission.deleteMany({ where: { permissionId: permission.id } });
-      await prisma.permission.delete({ where: { id: permission.id } });
+      await (await ownerDb()).rolePermission.deleteMany({ where: { permissionId: permission.id } });
+      await (await ownerDb()).permission.delete({ where: { id: permission.id } });
     }
   });
 
   it("keeps an explicit Super Admin denial when another role has a grant", async () => {
-    const permission = await prisma.permission.create({
+    const permission = await (await ownerDb()).permission.create({
       data: {
         key: "future.locked",
         resource: "future",
@@ -226,7 +309,7 @@ describe("permission foundation", () => {
     });
     const superAdmin = await prisma.role.findUniqueOrThrow({ where: { code: "SUPER_ADMIN" } });
     const cs = await prisma.role.findUniqueOrThrow({ where: { code: "CS" } });
-    await prisma.rolePermission.createMany({
+    await (await ownerDb()).rolePermission.createMany({
       data: [
         { roleId: superAdmin.id, permissionId: permission.id, effect: "deny" },
         { roleId: cs.id, permissionId: permission.id, effect: "manage" },
@@ -239,13 +322,13 @@ describe("permission foundation", () => {
         false,
       );
     } finally {
-      await prisma.rolePermission.deleteMany({ where: { permissionId: permission.id } });
-      await prisma.permission.delete({ where: { id: permission.id } });
+      await (await ownerDb()).rolePermission.deleteMany({ where: { permissionId: permission.id } });
+      await (await ownerDb()).permission.delete({ where: { id: permission.id } });
     }
   });
 
   it("does not inherit another role deny over a missing Super Admin cell", async () => {
-    const permission = await prisma.permission.create({
+    const permission = await (await ownerDb()).permission.create({
       data: {
         key: "future.restricted",
         resource: "future",
@@ -253,7 +336,7 @@ describe("permission foundation", () => {
       },
     });
     const doc = await prisma.role.findUniqueOrThrow({ where: { code: "DOC" } });
-    await prisma.rolePermission.create({
+    await (await ownerDb()).rolePermission.create({
       data: {
         roleId: doc.id,
         permissionId: permission.id,
@@ -265,8 +348,8 @@ describe("permission foundation", () => {
       expect(effectivePermission(rows, "SUPER_ADMIN", "future.restricted")).toBe("missing");
       expect(effectivePermission(rows, "DOC", "future.restricted")).toBe("deny");
     } finally {
-      await prisma.rolePermission.deleteMany({ where: { permissionId: permission.id } });
-      await prisma.permission.delete({ where: { id: permission.id } });
+      await (await ownerDb()).rolePermission.deleteMany({ where: { permissionId: permission.id } });
+      await (await ownerDb()).permission.delete({ where: { id: permission.id } });
     }
   });
 
@@ -314,7 +397,7 @@ describe("permission foundation", () => {
       `,
     ).rejects.toThrow();
     await expect(
-      prisma.rolePermission.create({
+      (await ownerDb()).rolePermission.create({
         data: {
           roleId: "00000000-0000-4000-8000-000000000099",
           permissionId: "20000000-0000-4000-8000-000000000001",
@@ -323,7 +406,7 @@ describe("permission foundation", () => {
       }),
     ).rejects.toThrow();
     await expect(
-      prisma.permission.create({
+      (await ownerDb()).permission.create({
         data: {
           key: "booking.update",
           resource: "booking",
@@ -356,65 +439,30 @@ describe("permission foundation", () => {
       `,
     ).rejects.toThrow();
     } finally {
-      await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-      await prisma.user.delete({ where: { id: user.id } });
+      await deleteUserByEmail("constraint-check@act.local");
     }
   });
 
-  it("applies the foundation migration to an empty database", async () => {
-    const source = new URL(databaseUrl);
-    const databaseName = "act_phase1b1_empty";
-    const adminUrl = new URL(source.toString());
-    adminUrl.pathname = "/postgres";
-    const emptyUrl = new URL(source.toString());
-    emptyUrl.pathname = `/${databaseName}`;
-    const admin = new Client({ connectionString: adminUrl.toString() });
-    await admin.connect();
-    await admin.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
-    await admin.query(`CREATE DATABASE ${databaseName}`);
-    await admin.end();
-    execFileSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
-      cwd: process.cwd(),
-      env: { ...process.env, DATABASE_URL: emptyUrl.toString() },
-      stdio: "pipe",
-    });
-    const check = new Client({ connectionString: emptyUrl.toString() });
-    await check.connect();
-    const tables = await check.query<{ tablename: string }>(
-      "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-    );
-    const roles = await check.query<{ code: string }>(
-      "SELECT code FROM roles ORDER BY code",
-    );
-    const migration = await check.query<{ migration_name: string }>(
-      "SELECT migration_name FROM _prisma_migrations ORDER BY migration_name",
-    );
-    const checks = await check.query<{ conname: string; definition: string }>(SQL_ONLY_CHECKS);
-    const indexes = await check.query<{ indexdef: string }>(SQL_ONLY_ACTIVE_TOKEN_INDEX);
-    await check.end();
-    const cleanup = new Client({ connectionString: adminUrl.toString() });
-    await cleanup.connect();
-    await cleanup.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
-    await cleanup.end();
-    expect(tables.rows.map((row) => row.tablename)).toEqual(
-      expect.arrayContaining([
-        "permissions",
-        "refresh_tokens",
-        "role_permissions",
-        "roles",
-        "security_audit_events",
-        "users",
-      ]),
-    );
-    expect(roles.rows.map((row) => row.code)).toEqual([
-      "ADMIN",
-      "CS",
-      "DOC",
-      "SUPER_ADMIN",
-    ]);
-    expect(migration.rows.map((row) => row.migration_name)).toContain(
+  it("records the foundation migration and denies runtime database creation", async () => {
+    const runtime = new Client({ connectionString: databaseUrl });
+    await runtime.connect();
+    let denied: { code?: string } | undefined;
+    try {
+      await runtime.query("CREATE DATABASE act_runtime_must_not_create");
+    } catch (error) {
+      denied = error as { code?: string };
+    } finally {
+      await runtime.end();
+    }
+    expect(denied?.code).toBe("42501");
+    const owner = await ownerDb();
+    const migration = await owner.$queryRaw<Array<{ migration_name: string }>>`
+      SELECT migration_name FROM _prisma_migrations ORDER BY migration_name
+    `;
+    const roles = await owner.role.findMany({ orderBy: { code: "asc" } });
+    expect(roles.map((role) => role.code)).toEqual(["ADMIN", "CS", "DOC", "SUPER_ADMIN"]);
+    expect(migration.map((row) => row.migration_name)).toContain(
       "20261201160000_phase_1b1_permission_foundation",
     );
-    expectSqlOnlyConstraints(checks.rows, indexes.rows);
-  }, 30_000);
+  });
 });
