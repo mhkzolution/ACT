@@ -64,12 +64,20 @@ jobs:
           set -a
           . ./.ci-db/runtime.url
           . ./.ci-db/test-owner.url
+          . ./.ci-db/migrate.url
           set +a
-          unset MIGRATE_DATABASE_URL SHADOW_DATABASE_URL ADMIN_DATABASE_URL
+          unset SHADOW_DATABASE_URL ADMIN_DATABASE_URL
+          # prisma7.config.ts requires MIGRATE_DATABASE_URL while generating.
           pnpm --filter @act/api exec prisma generate
           pnpm lint
           pnpm typecheck
           pnpm test
+          # OpenAPI export starts the Nest process. Keep the migrate URL out of it.
+          unset MIGRATE_DATABASE_URL
           pnpm openapi:generate
           git diff --exit-code -- packages/api-client
+          # The API build generates again and does not execute the server.
+          set -a
+          . ./.ci-db/migrate.url
+          set +a
           pnpm build
