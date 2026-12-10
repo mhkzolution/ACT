@@ -38,6 +38,7 @@ const CANCELLED = { statusCode: 409, message: "Booking is cancelled" };
 const ALREADY_CANCELLED = { statusCode: 409, message: "Booking is already cancelled" };
 const VERSION = { statusCode: 409, message: "Version conflict" };
 const NUMBER_USED = { statusCode: 409, message: "Booking number is already in use" };
+const CLAIM_HELD = { statusCode: 409, message: "Container number is already claimed" };
 
 type BookingRow = BookingFields & {
   id: string;
@@ -177,7 +178,7 @@ export class FreightBookingsService implements OnModuleDestroy {
     return task;
   }
 
-  create(actorUserId: string, key: string, input: Parameters<typeof buildDraft>[0]) {
+  create(actorUserId: string, key: string, input: Parameters<typeof buildDraft>[0] & { containers: Array<{ containerNumber: string }> }) {
     const id = randomUUID();
     return this.command(() =>
       withIdempotency(this.pool, {
@@ -242,16 +243,23 @@ export class FreightBookingsService implements OnModuleDestroy {
     client: pg.PoolClient,
     id: string,
     actorUserId: string,
-    input: Parameters<typeof buildDraft>[0],
+    input: Parameters<typeof buildDraft>[0] & { containers: Array<{ containerNumber: string }> },
   ) {
-    await assertMasters(client, input);
-    const contacts = await loadContacts(client, contactIds(input));
-    const draft = buildDraft(input, (contactId) => contacts.get(contactId));
+    const { containers, ...bookingInput } = input;
+    await assertMasters(client, bookingInput);
+    const contacts = await loadContacts(client, contactIds(bookingInput));
+    const draft = buildDraft(bookingInput, (contactId) => contacts.get(contactId));
     if (!draft.ok) {
       throw commandFailure({ statusCode: 400, message: draft.message });
     }
+    await rejectBlankContainerNumbers(client, containers);
     try {
       await insertBooking(client, id, actorUserId, draft.next);
+      for (const container of containers) {
+        const containerId = randomUUID();
+        await insertContainer(client, containerId, id, container.containerNumber);
+        await insertTrackingState(client, containerId);
+      }
     } catch (error) {
       throw mapWriteError(error);
     }
@@ -339,6 +347,12 @@ export class FreightBookingsService implements OnModuleDestroy {
       { fieldName: "cancelledByUserId", previousValue: null, newValue: actorUserId },
     ];
     await writeChanges(client, "freight_booking_field_changes", "freight_booking_id", id, changes, actorUserId, input.reason);
+    await client.query(
+      `UPDATE containers
+       SET claim_released_at = $2, updated_at = $2
+       WHERE freight_booking_id = $1::uuid AND claim_released_at IS NULL`,
+      [id, cancelledAt],
+    );
     const tasks = await lockTasks(client, id);
     const cancelledTasks = [];
     for (const task of tasks) {
@@ -490,6 +504,44 @@ async function loadContacts(client: pg.PoolClient, ids: string[]): Promise<Map<s
   return found;
 }
 
+async function rejectBlankContainerNumbers(
+  client: pg.PoolClient,
+  containers: Array<{ containerNumber: string }>,
+): Promise<void> {
+  for (const container of containers) {
+    const normalized = await client.query<{ value: string }>(
+      `SELECT normalize_container_number($1) AS value`,
+      [container.containerNumber],
+    );
+    if (!normalized.rows[0]?.value) {
+      throw commandFailure(INVALID);
+    }
+  }
+}
+
+async function insertContainer(
+  client: pg.PoolClient,
+  id: string,
+  bookingId: string,
+  containerNumber: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO containers (
+       id, freight_booking_id, container_number_original, container_number_normalized
+     ) VALUES (
+       $1::uuid, $2::uuid, $3, normalize_container_number($3)
+     )`,
+    [id, bookingId, containerNumber],
+  );
+}
+
+async function insertTrackingState(client: pg.PoolClient, containerId: string): Promise<void> {
+  await client.query(
+    `INSERT INTO container_tracking_states (container_id) VALUES ($1::uuid)`,
+    [containerId],
+  );
+}
+
 async function insertBooking(client: pg.PoolClient, id: string, actorUserId: string, fields: BookingFields): Promise<void> {
   await client.query(
     `INSERT INTO freight_bookings (
@@ -626,9 +678,16 @@ async function lockTask(client: pg.PoolClient, id: string): Promise<TaskRow> {
   return presentTask(task);
 }
 
+function constraintName(error: unknown): string | undefined {
+  if (typeof error === "object" && error !== null && "constraint" in error && typeof error.constraint === "string") {
+    return error.constraint;
+  }
+  return undefined;
+}
+
 function mapWriteError(error: unknown): unknown {
   if (isPgError(error, "23505")) {
-    return commandFailure(NUMBER_USED);
+    return commandFailure(constraintName(error) === "containers_held_claim_key" ? CLAIM_HELD : NUMBER_USED);
   }
   if (isPgError(error, "23503") || isPgError(error, "23514") || isPgError(error, "22007")) {
     return commandFailure(INVALID);

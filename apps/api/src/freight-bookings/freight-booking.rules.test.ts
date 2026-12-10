@@ -122,8 +122,13 @@ describe("freight booking rules", () => {
     expect(sql).toContain("'freight_booking_cancel'");
     const created = service.slice(service.indexOf("private async executeCreate"), service.indexOf("private async executeUpdate"));
     expect(created.indexOf("insertBooking")).toBeGreaterThan(-1);
-    expect(created.indexOf("insertBooking")).toBeLessThan(created.indexOf("insertTask"));
+    expect(created.indexOf("insertBooking")).toBeLessThan(created.indexOf("insertContainer"));
+    expect(created.indexOf("insertContainer")).toBeLessThan(created.indexOf("insertTrackingState"));
+    expect(created.indexOf("insertTrackingState")).toBeLessThan(created.indexOf("insertTask"));
     expect(created).toContain("for (const task of newTasks())");
+    expect(service).toContain("normalize_container_number");
     expect(service).toContain("operation: \"freight_booking_create\"");
+    expect(service).toContain("claim_released_at");
+    expect(service).not.toContain("tracking_event_create");
   });
 });

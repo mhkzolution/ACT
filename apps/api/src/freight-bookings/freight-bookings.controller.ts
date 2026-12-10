@@ -10,7 +10,7 @@ const INVALID = { statusCode: 400, message: "Invalid request" };
 const uuid = z.string().uuid();
 const optionalId = uuid.nullable().optional();
 
-const createSchema = z.object({
+const bookingFields = z.object({
   customerId: uuid,
   voyageId: uuid,
   bookingNumber: z.string().max(200).nullable().optional(),
@@ -21,7 +21,11 @@ const createSchema = z.object({
   consigneeContactId: optionalId,
 }).strict();
 
-const updateSchema = createSchema.partial().extend({
+const createSchema = bookingFields.extend({
+  containers: z.array(z.object({ containerNumber: z.string() }).strict()).min(1),
+}).strict();
+
+const updateSchema = bookingFields.partial().extend({
   version: z.number().int().positive(),
   reason: z.string().trim().min(1).max(500),
 }).strict();

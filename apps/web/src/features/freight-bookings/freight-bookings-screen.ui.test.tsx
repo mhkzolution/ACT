@@ -106,7 +106,7 @@ describe("freight booking screens", () => {
     expect(screen.queryByRole("button", { name: "Cancel booking" })).toBeNull();
   });
 
-  it("requires a customer and a voyage before saving a draft", async () => {
+  it("requires a customer, a voyage, and a container number before saving a draft", async () => {
     vi.stubGlobal("fetch", (url: string) => {
       if (url.includes("/auth/session")) return json({ permissions: { "booking.update": "manage" } });
       return json({ items: [] });
@@ -114,6 +114,17 @@ describe("freight booking screens", () => {
     renderScreen("create");
     const button = await screen.findByRole("button", { name: "Save draft" });
     expect(button.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("alert").textContent).toBe("Enter a container number.");
+    expect(screen.getAllByLabelText("Container number")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Add container" }));
+    expect(screen.getAllByLabelText("Container number")).toHaveLength(2);
+    const [remove] = screen.getAllByRole("button", { name: "Remove" });
+    if (!remove) {
+      throw new Error("Remove control is missing");
+    }
+    fireEvent.click(remove);
+    expect(screen.getAllByLabelText("Container number")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   });
 
   it("shows the API error and a retry", async () => {

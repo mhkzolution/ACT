@@ -256,6 +256,7 @@ function BookingForm({ token }: { token: string }) {
   const [shipperContactId, setShipperContactId] = useState("");
   const [consigneeContactId, setConsigneeContactId] = useState("");
   const [bookingNumber, setBookingNumber] = useState("");
+  const [containerNumbers, setContainerNumbers] = useState<string[]>([""]);
   const [message, setMessage] = useState("");
   const customers = useOptions(token, "/api/v1/customers?page=1&limit=100");
   const shippers = useOptions(token, "/api/v1/shippers?page=1&limit=100");
@@ -276,6 +277,7 @@ function BookingForm({ token }: { token: string }) {
         customerContactId: customerContactId || null,
         shipperContactId: shipperContactId || null,
         consigneeContactId: consigneeContactId || null,
+        containers: containerNumbers.map((containerNumber) => ({ containerNumber })),
       },
     }),
     onSuccess: (booking) => {
@@ -299,8 +301,45 @@ function BookingForm({ token }: { token: string }) {
             Booking number (optional)
             <input className="w-full border px-2 py-1" value={bookingNumber} onChange={(event) => setBookingNumber(event.target.value)} />
           </label>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-sm">Container numbers</legend>
+            {containerNumbers.map((containerNumber, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <label className="flex flex-1 flex-col gap-1 text-sm">
+                  Container number
+                  <input
+                    className="w-full border px-2 py-1"
+                    value={containerNumber}
+                    aria-invalid={containerNumber.replaceAll(" ", "").length === 0}
+                    onChange={(event) => {
+                      const next = [...containerNumbers];
+                      next[index] = event.target.value;
+                      setContainerNumbers(next);
+                    }}
+                  />
+                </label>
+                {containerNumbers.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setContainerNumbers(containerNumbers.filter((_, item) => item !== index))}
+                  >
+                    Remove
+                  </button>
+                ) : null}
+              </div>
+            ))}
+            <button type="button" onClick={() => setContainerNumbers([...containerNumbers, ""])}>Add container</button>
+            {containerNumbers.some((containerNumber) => containerNumber.replaceAll(" ", "").length === 0) ? (
+              <p role="alert">Enter a container number.</p>
+            ) : null}
+          </fieldset>
           {message ? <p role="alert">{message}</p> : null}
-          <button type="submit" disabled={mutation.isPending || !customerId || !voyageId}>Save draft</button>
+          <button
+            type="submit"
+            disabled={mutation.isPending || !customerId || !voyageId || containerNumbers.some((containerNumber) => containerNumber.replaceAll(" ", "").length === 0)}
+          >
+            Save draft
+          </button>
         </form>
       </CardContent>
     </Card>

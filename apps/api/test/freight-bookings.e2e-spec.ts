@@ -1,5 +1,6 @@
 import { Test } from "@nestjs/testing";
 import { NestExpressApplication } from "@nestjs/platform-express";
+import { randomUUID } from "node:crypto";
 import Redis from "ioredis";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -242,6 +243,169 @@ describe("freight bookings", () => {
       .send({ version: updated.body.version, reason: "No", status: "cancelled" });
     expect(rejected.status).toBe(400);
     expect(rejected.body.message).toBe("Invalid request");
+    expect(await permissionEffect(prisma, "DOC", "booking.update")).toBe("deny");
+    expect(await permissionEffect(prisma, "ADMIN", "booking.update")).toBe("manage");
+    expect(await permissionEffect(prisma, "CS", "booking.update")).toBe("manage");
+    expect(await permissionEffect(prisma, "SUPER_ADMIN", "booking.update")).toBe("manage");
+  });
+
+  it("requires a container on a new draft, stores the original number, and keeps one empty tracking state", async () => {
+    const fixture = await readyFixture(app, adminToken, carrierIds, vesselIds, voyageIds, customerIds, contactIds);
+    const missing = await request(app.getHttpServer())
+      .post("/api/v1/freight-bookings")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Idempotency-Key", `missing-containers-${fixture.number}`)
+      .send({ customerId: fixture.customerId, voyageId: fixture.voyageId });
+    expect(missing.status).toBe(400);
+    expect(missing.body.message).toBe("Invalid request");
+    const empty = await createBooking(app, adminToken, {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [],
+    });
+    expect(empty.status).toBe(400);
+    const blank = await createBooking(app, adminToken, {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [{ containerNumber: "   " }],
+    });
+    expect(blank.status).toBe(400);
+    expect(await receiptCount(`missing-containers-${fixture.number}`)).toBe(0);
+    const created = await createBooking(app, adminToken, {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [{ containerNumber: " ab cd " }, { containerNumber: " ab\tc " }],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.status).toBe("draft");
+    expect(created.body.tasks).toHaveLength(3);
+    const containers = await readContainers(created.body.id);
+    expect(containers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ original: " ab cd ", normalized: "ABCD", claim_released_at: null, tracking_status: null, eta: null }),
+      expect.objectContaining({ original: " ab\tc ", normalized: "AB\tC", claim_released_at: null, tracking_status: null, eta: null }),
+    ]));
+    expect(containers).toHaveLength(2);
+    const history = await request(app.getHttpServer())
+      .get(`/api/v1/freight-bookings/${created.body.id}/history`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(history.status).toBe(200);
+    expect(history.body.items.length).toBeGreaterThan(0);
+    const historicalId = randomUUID();
+    const owner = await ownerDb();
+    await owner.$executeRaw`
+      INSERT INTO freight_bookings (id, status, customer_id, voyage_id, created_by_user_id)
+      VALUES (${historicalId}::uuid, 'draft', ${fixture.customerId}::uuid, ${fixture.voyageId}::uuid, ${adminId}::uuid)
+    `;
+    const historical = await request(app.getHttpServer())
+      .get(`/api/v1/freight-bookings/${historicalId}`)
+      .set("Authorization", `Bearer ${docToken}`);
+    expect(historical.status).toBe(200);
+    expect(historical.body.status).toBe("draft");
+    expect(await readContainers(historical.body.id)).toEqual([]);
+  });
+
+  it("rejects a duplicate claim, replays the same create, and lets a released number be claimed again", async () => {
+    const fixture = await readyFixture(app, adminToken, carrierIds, vesselIds, voyageIds, customerIds, contactIds);
+    const duplicate = await createBooking(app, adminToken, {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [{ containerNumber: "HLCU9999999" }, { containerNumber: "hlcu9999999" }],
+    });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.message).toBe("Container number is already claimed");
+    expect(await heldClaims("HLCU9999999")).toBe(0);
+    const number = "TEMU0000001";
+    const key = `claim-${fixture.number}`;
+    const body = {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [{ containerNumber: ` ${number.toLowerCase()} ` }],
+    };
+    const [first, second] = await Promise.all([
+      postBooking(app, adminToken, key, body),
+      postBooking(app, adminToken, key, body),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([201, 201]);
+    expect(first.body.id).toBe(second.body.id);
+    expect(await heldClaims(number)).toBe(1);
+    const mismatch = await postBooking(app, adminToken, key, {
+      ...body,
+      containers: [{ containerNumber: "OTHER0000001" }],
+    });
+    expect(mismatch.status).toBe(409);
+    expect(mismatch.body.message).toBe("Idempotency key was reused with a different request");
+    const conflict = await createBooking(app, csToken, {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [{ containerNumber: number }],
+    });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.message).toBe("Container number is already claimed");
+    expect(await heldClaims(number)).toBe(1);
+    const raced = uniqueCode("RC");
+    const [left, right] = await Promise.all([
+      createBooking(app, adminToken, {
+        customerId: fixture.customerId,
+        voyageId: fixture.voyageId,
+        containers: [{ containerNumber: raced }],
+      }),
+      createBooking(app, csToken, {
+        customerId: fixture.customerId,
+        voyageId: fixture.voyageId,
+        containers: [{ containerNumber: raced }],
+      }),
+    ]);
+    expect([left.status, right.status].sort()).toEqual([201, 409]);
+    expect(await heldClaims(raced)).toBe(1);
+    const stored = await readContainers(first.body.id);
+    expect(stored[0]?.original).toBe(` ${number.toLowerCase()} `);
+    expect(stored[0]?.normalized).toBe(number);
+    const wrongVersion = await request(app.getHttpServer())
+      .post(`/api/v1/freight-bookings/${first.body.id}/cancel`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Idempotency-Key", `bad-cancel-${fixture.number}`)
+      .send({ reason: "too soon", version: 99 });
+    expect(wrongVersion.status).toBe(409);
+    expect((await readContainers(first.body.id))[0]?.claim_released_at).toBeNull();
+    const event = await request(app.getHttpServer())
+      .post("/api/v1/tracking-events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Idempotency-Key", `event-${fixture.number}`)
+      .send({
+        containerId: stored[0]?.id,
+        occurredAt: "2026-03-01T00:00:00.000Z",
+        payload: { place: "Bangkok" },
+      });
+    expect(event.status).toBe(201);
+    const cancelled = await request(app.getHttpServer())
+      .post(`/api/v1/freight-bookings/${first.body.id}/cancel`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Idempotency-Key", `release-${fixture.number}`)
+      .send({ reason: "Customer withdrew", version: 1 });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.status).toBe("cancelled");
+    const released = await readContainers(first.body.id);
+    expect(released[0]?.claim_released_at).toEqual(expect.any(Date));
+    expect(released[0]?.tracking_status).toBeNull();
+    expect(released[0]?.completed_at).toBeNull();
+    const owner = await ownerDb();
+    const events = await owner.$queryRaw<Array<{ payload: { place: string } }>>`
+      SELECT payload FROM tracking_events WHERE container_id = ${stored[0]?.id}::uuid
+    `;
+    expect(events).toEqual([{ payload: { place: "Bangkok" } }]);
+    const replay = await request(app.getHttpServer())
+      .post(`/api/v1/freight-bookings/${first.body.id}/cancel`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Idempotency-Key", `release-${fixture.number}`)
+      .send({ reason: "Customer withdrew", version: 1 });
+    expect(replay.status).toBe(200);
+    const reclaimed = await createBooking(app, csToken, {
+      customerId: fixture.customerId,
+      voyageId: fixture.voyageId,
+      containers: [{ containerNumber: number }],
+    });
+    expect(reclaimed.status).toBe(201);
+    expect(await heldClaims(number)).toBe(1);
   });
 });
 
@@ -272,13 +436,67 @@ async function permissionEffect(prisma: PrismaService, roleCode: string, key: st
 async function createBooking(
   app: NestExpressApplication,
   token: string,
-  body: { customerId: string; voyageId: string; bookingNumber?: string; customerContactId?: string; shipperId?: null; consigneeId?: null },
+  body: {
+    customerId: string;
+    voyageId: string;
+    bookingNumber?: string;
+    customerContactId?: string;
+    shipperId?: null;
+    consigneeId?: null;
+    containers?: Array<{ containerNumber: string }>;
+  },
 ) {
+  const containers = body.containers ?? [{ containerNumber: uniqueCode("CN") }];
+  return postBooking(app, token, `create-${body.bookingNumber ?? "blank"}-${Math.random().toString(16).slice(2)}`, {
+    ...body,
+    containers,
+  });
+}
+
+function postBooking(app: NestExpressApplication, token: string, key: string, body: unknown) {
   return request(app.getHttpServer())
     .post("/api/v1/freight-bookings")
     .set("Authorization", `Bearer ${token}`)
-    .set("Idempotency-Key", `create-${body.bookingNumber ?? "blank"}-${Math.random().toString(16).slice(2)}`)
+    .set("Idempotency-Key", key)
     .send(body);
+}
+
+async function readContainers(bookingId: string): Promise<Array<{
+  id: string;
+  original: string;
+  normalized: string;
+  claim_released_at: Date | null;
+  completed_at: Date | null;
+  tracking_status: string | null;
+  eta: Date | null;
+}>> {
+  const owner = await ownerDb();
+  return owner.$queryRaw`
+    SELECT c.id, c.container_number_original AS original, c.container_number_normalized AS normalized,
+           c.claim_released_at, c.completed_at, s.tracking_status, s.eta
+    FROM containers c
+    LEFT JOIN container_tracking_states s ON s.container_id = c.id
+    WHERE c.freight_booking_id = ${bookingId}::uuid
+    ORDER BY c.container_number_original
+  `;
+}
+
+async function heldClaims(normalized: string): Promise<number> {
+  const owner = await ownerDb();
+  const rows = await owner.$queryRaw<Array<{ count: number }>>`
+    SELECT count(*)::int AS count
+    FROM containers
+    WHERE container_number_normalized = ${normalized} AND claim_released_at IS NULL
+  `;
+  return rows[0]?.count ?? 0;
+}
+
+async function receiptCount(key: string): Promise<number> {
+  const owner = await ownerDb();
+  const rows = await owner.$queryRaw<Array<{ count: number }>>`
+    SELECT count(*)::int AS count FROM idempotency_records WHERE idempotency_key = ${key}
+  `;
+  return rows[0]?.count ?? 0;
 }
 
 async function readyFixture(
