@@ -54,6 +54,7 @@ const CONFIRMED_KEYS = [
   "cutoff.delete",
   "doc_task.manage",
   "notification_settings.manage",
+  "tracking_event.create",
 ] as const;
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -180,6 +181,30 @@ describe("permission foundation", () => {
     for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
       expect(effectivePermission(rows, roleCode, "destination_history.export")).toBe("deny");
     }
+  });
+
+  it("grants tracking_event.create manage to all four roles", async () => {
+    const rows = await loadRows();
+    const permission = await prisma.permission.findUniqueOrThrow({
+      where: { key: "tracking_event.create" },
+    });
+    expect(permission.id).toBe("20000000-0000-4000-8000-000000000045");
+    expect(permission.resource).toBe("tracking_event");
+    expect(permission.action).toBe("create");
+    for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
+      expect(effectivePermission(rows, roleCode, "tracking_event.create")).toBe("manage");
+    }
+    expect(effectivePermission(rows, "DOC", "booking.update")).toBe("deny");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "booking.update")).toBe("manage");
+    expect(rows.filter((row) => row.permissionKey === "tracking_event.create")).toEqual(
+      expect.arrayContaining([
+        { roleCode: "SUPER_ADMIN", permissionKey: "tracking_event.create", effect: "manage" },
+        { roleCode: "ADMIN", permissionKey: "tracking_event.create", effect: "manage" },
+        { roleCode: "CS", permissionKey: "tracking_event.create", effect: "manage" },
+        { roleCode: "DOC", permissionKey: "tracking_event.create", effect: "manage" },
+      ]),
+    );
+    expect(rows.filter((row) => row.permissionKey === "tracking_event.create")).toHaveLength(4);
   });
 
   it("denies DOC booking and spare space updates and allows Super Admin", async () => {

@@ -1,6 +1,6 @@
 # Permission Matrix
 
-**Status:** Authoritative source of truth for ACT permissions from Phase 1 onward, confirmed 1 December 2026. Destination cells were amended on 3 December 2026. Carrier cells were added on 3 December 2026 for Carrier Master V1. Vessel cells were added on 3 December 2026 for Vessel Master V1. Voyage cells were added on 3 December 2026 for Voyage Master V1. Customer, Shipper, Consignee, and Contact cells were added on 4 December 2026 when Phase 2 implementation of those selected directions was authorized. On 6 December 2026 the customer UAT decisions recorded Freight Booking cancellation inside Booking แก้ไข, Booking history inside Booking ดู, DOC Task manage for Admin and CS, and the inactive-Voyage limit on Cut-off. No permission key was added. The decision record is `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. Unrelated cells are unchanged.\
+**Status:** Authoritative source of truth for ACT permissions from Phase 1 onward, confirmed 1 December 2026. Destination cells were amended on 3 December 2026. Carrier cells were added on 3 December 2026 for Carrier Master V1. Vessel cells were added on 3 December 2026 for Vessel Master V1. Voyage cells were added on 3 December 2026 for Voyage Master V1. Customer, Shipper, Consignee, and Contact cells were added on 4 December 2026 when Phase 2 implementation of those selected directions was authorized. On 6 December 2026 the customer UAT decisions recorded Freight Booking cancellation inside Booking แก้ไข, Booking history inside Booking ดู, DOC Task manage for Admin and CS, and the inactive-Voyage limit on Cut-off. No permission key was added. The decision record is `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. On 10 December 2026 the Project Owner approved `tracking_event.create` at manage for Super Admin, Admin, CS, and DOC. Unrelated cells are unchanged.\
 **Sources:** this file, with `docs/requirements/requirements-and-architecture.md` as the companion specification  
 **CRM references named by the product owner:** CRM-229, CRM-209, CRM-231, CRM-302  
 **Those four CRM documents are not in this repository.** The Booking and Spare Space rows record the conclusion stated from them: Admin manages both the same way CS does, and no extra Admin restriction is added.
@@ -9,7 +9,7 @@
 
 1. Do not ask again about a requirement that is already confirmed. Admin manages Booking and Spare Space the same way CS does.
 2. Super Admin inherits every confirmed permission of Admin, CS, and DOC, and also has System Settings, Security, and Database.
-3. DOC is read-only for Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, and Contacts, and can still manage Cut-off.
+3. DOC is read-only for Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, and Contacts, and can still manage Cut-off. Manual Tracking Event creation is the separate `tracking_event.create` cell.
 4. **ยังไม่ระบุ** is not a denial and not a grant. Do not infer either one.
 5. Do not build Authorization Middleware from a permission that has no confirmed source.
 6. DOC may view Contacts and Contact details. DOC may not create, edit, change status, or view Contact history. This resolves requirements open question 13 for the Contact Master. A Contact snapshot inside Booking follows the confirmed Booking read-only permission and is not a Contact Master permission. FB-02, 6 December 2026, stores Contact Name, Email, and Phone for the Customer Contact, the Shipper Contact, and the Consignee Contact. It does not store a Vessel Code Snapshot.
@@ -49,6 +49,7 @@ Business rules that apply to every role:
 - DOC Tasks use the existing `doc_task.manage` key. FB-06, 6 December 2026, gives that action to Super Admin, Admin, CS, and DOC. No `doc_task.view` key is added. DOC Task permission does not grant Booking edit or cancel.
 - Cut-off create, edit, and delete apply on an active Voyage (CO-03, 6 December 2026). On an inactive Voyage every role may view Cut-off and none may create, edit, or delete. No `cutoff.view` key is added. The three existing keys are unchanged.
 - Cut-off history read (OD-CO-01, 8 December 2026) is allowed for Super Admin, Admin, CS, and DOC on an active Voyage and on an inactive Voyage. It uses the existing four-role read check. No new permission key is added. The three Cut-off write keys and their grants are unchanged. On an inactive Voyage, create, edit, and delete stay denied for every role.
+- Manual Tracking Event creation uses `tracking_event.create` at manage for Super Admin, Admin, CS, and DOC (Project Owner, 10 December 2026, OD-AUTH-4). That key does not grant Booking edit, current tracking data, proposal approval, tracking documents, or external ingestion. `POST /api/v1/tracking-events` checks this key.
 
 ## Confirmed cells
 
@@ -95,13 +96,14 @@ Business rules that apply to every role:
 | ประวัติ Voyage ดู | ดู | ดู | ไม่มี | ไม่มี | Voyage Master, 3 December 2026 |
 | Cut-off เพิ่ม แก้ไข ลบ | จัดการ | จัดการ | จัดการ | จัดการ | สเปก 6.10 ทุก Role บน Voyage ที่ Active; CO-03, 6 December 2026 Voyage ที่ Inactive ดูได้อย่างเดียว |
 | DOC Tasks ดำเนินงานและเปลี่ยนสถานะ | จัดการ | จัดการ | จัดการ | จัดการ | สเปก 6.9 สำหรับ DOC และ Super Admin; FB-06, 6 December 2026 เติม Admin และ CS ที่เคยเป็น ยังไม่ระบุ. ใช้ `doc_task.manage`. ไม่ให้สิทธิ์แก้หรือยกเลิก Booking |
+| สร้าง Manual Tracking Event | จัดการ | จัดการ | จัดการ | จัดการ | Project Owner, 10 December 2026. Key `tracking_event.create`. OD-AUTH-4. ไม่ให้สิทธิ์ Booking แก้ไข, Current Tracking Data, Proposal Approval, หรือ Tracking Documents. ใช้กับ `POST /api/v1/tracking-events` |
 | ตั้งค่า Notification และผู้รับ | จัดการ | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | สเปก 6.11 |
 
 Super Admin รวมทุกอย่างที่ Admin, CS และ DOC ทำได้ และเพิ่ม System Settings, Security และ Database
 
 Admin จัดการ Booking และ Spare Space ได้เช่นเดียวกับ CS ไม่ได้ถูกจำกัดไว้ที่ Users, Master Data และ Operations เท่านั้น
 
-DOC ดู Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, และ Contact ได้อย่างเดียว และยังแก้ Cut-off ได้ตามข้อยกเว้นในสเปก. DOC ดำเนินงาน DOC Tasks ได้ตาม FB-06 และการดำเนินงานนั้นไม่ให้สิทธิ์แก้ไขหรือยกเลิก Booking
+DOC ดู Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, และ Contact ได้อย่างเดียว และยังแก้ Cut-off ได้ตามข้อยกเว้นในสเปก. DOC ดำเนินงาน DOC Tasks ได้ตาม FB-06 และการดำเนินงานนั้นไม่ให้สิทธิ์แก้ไขหรือยกเลิก Booking. DOC สร้าง Manual Tracking Event ได้ตาม `tracking_event.create` และการสร้างนั้นไม่ให้สิทธิ์แก้ไข Booking
 
 ## Not in this matrix
 
