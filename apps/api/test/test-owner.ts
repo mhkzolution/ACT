@@ -17,6 +17,8 @@ const historyTriggers = [
   ["actual_booking_reductions", "actual_booking_reductions_append_only"],
   ["actual_booking_reductions", "actual_booking_reductions_no_truncate"],
   ["idempotency_records", "idempotency_records_append_only"],
+  ["tracking_events", "tracking_events_immutable"],
+  ["tracking_events", "tracking_events_no_truncate"],
   ["allocation_voyage_replacements", "allocation_voyage_replacements_append_only"],
   ["allocation_voyage_replacements", "allocation_voyage_replacements_no_truncate"],
 ] as const;
@@ -54,13 +56,31 @@ export async function withHistoryUnlocked<T>(
   const db = await ownerDb();
   return await db.$transaction(async (tx) => {
       await assertOwner(tx);
+      const presentTables = new Set<string>();
+      for (const [table] of historyTriggers) {
+        if (presentTables.has(table)) {
+          continue;
+        }
+        const present = await tx.$queryRaw<Array<{ present: string | null }>>`
+          SELECT to_regclass(${`public.${table}`})::text AS present
+        `;
+        if (present[0]?.present) {
+          presentTables.add(table);
+        }
+      }
       for (const [table, trigger] of historyTriggers) {
+        if (!presentTables.has(table)) {
+          continue;
+        }
         await tx.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER "${trigger}"`);
       }
       try {
         return await work(tx);
       } finally {
         for (const [table, trigger] of historyTriggers) {
+          if (!presentTables.has(table)) {
+            continue;
+          }
           await tx.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER "${trigger}"`);
         }
       }
@@ -313,6 +333,46 @@ async function deleteFreightBookings(
            OR created_by_user_id = ${userId}::uuid
            OR cancelled_by_user_id = ${userId}::uuid
       )`;
+    const trackingEvents = await tx.$queryRaw<Array<{ present: string | null }>>`
+      SELECT to_regclass('public.tracking_events')::text AS present
+    `;
+    if (trackingEvents[0]?.present) {
+      await tx.$executeRaw`
+        DELETE FROM tracking_events
+        WHERE container_id IN (
+          SELECT c.id FROM containers c
+          JOIN freight_bookings b ON b.id = c.freight_booking_id
+          WHERE b.customer_id = ANY(${customers}::uuid[])
+             OR b.shipper_id = ANY(${shippers}::uuid[])
+             OR b.consignee_id = ANY(${consignees}::uuid[])
+             OR b.voyage_id = ANY(${voyages}::uuid[])
+             OR b.created_by_user_id = ${userId}::uuid
+             OR b.cancelled_by_user_id = ${userId}::uuid
+        )`;
+      await tx.$executeRaw`
+        DELETE FROM container_tracking_states
+        WHERE container_id IN (
+          SELECT c.id FROM containers c
+          JOIN freight_bookings b ON b.id = c.freight_booking_id
+          WHERE b.customer_id = ANY(${customers}::uuid[])
+             OR b.shipper_id = ANY(${shippers}::uuid[])
+             OR b.consignee_id = ANY(${consignees}::uuid[])
+             OR b.voyage_id = ANY(${voyages}::uuid[])
+             OR b.created_by_user_id = ${userId}::uuid
+             OR b.cancelled_by_user_id = ${userId}::uuid
+        )`;
+      await tx.$executeRaw`
+        DELETE FROM containers
+        WHERE freight_booking_id IN (
+          SELECT id FROM freight_bookings
+          WHERE customer_id = ANY(${customers}::uuid[])
+             OR shipper_id = ANY(${shippers}::uuid[])
+             OR consignee_id = ANY(${consignees}::uuid[])
+             OR voyage_id = ANY(${voyages}::uuid[])
+             OR created_by_user_id = ${userId}::uuid
+             OR cancelled_by_user_id = ${userId}::uuid
+        )`;
+    }
     await tx.$executeRaw`
       DELETE FROM doc_tasks
       WHERE freight_booking_id IN (

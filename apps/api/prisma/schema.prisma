@@ -109,6 +109,7 @@ model User {
   docTaskFieldChanges      DocTaskFieldChange[]         @relation("DocTaskChangeActor")
   voyageCutoffsCreated     VoyageCutoff[]               @relation("VoyageCutoffCreator")
   voyageCutoffFieldChanges VoyageCutoffFieldChange[]    @relation("VoyageCutoffChangeActor")
+  trackingEventsCreated    TrackingEvent[]              @relation("TrackingEventActor")
 
   @@unique([email])
   @@index([roleId])
@@ -299,6 +300,7 @@ model Vessel {
   createdBy       User                @relation("VesselCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   fieldChanges    VesselFieldChange[]
   voyages         Voyage[]
+  trackingStates  ContainerTrackingState[]
 
   @@index([carrierId])
   @@index([createdByUserId])
@@ -351,6 +353,7 @@ model Voyage {
   allocations     Allocation[]
   replacementsFrom AllocationVoyageReplacement[] @relation("ReplacementPreviousVoyage")
   replacementsTo   AllocationVoyageReplacement[] @relation("ReplacementNewVoyage")
+  trackingStates   ContainerTrackingState[]
 
   @@unique([vesselId, voyageNumber])
   @@index([vesselId])
@@ -893,6 +896,7 @@ model FreightBooking {
   cancelledBy             User?                @relation("FreightBookingCanceller", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
   tasks                   DocTask[]
   fieldChanges            FreightBookingFieldChange[]
+  containers              Container[]
 
   @@index([customerId])
   @@index([shipperId])
@@ -1014,4 +1018,63 @@ model VoyageCutoffFieldChange {
   @@index([voyageCutoffId])
   @@index([actorUserId])
   @@map("voyage_cutoff_field_changes")
+}
+
+// SQL-only in 20261210150000_manual_tracking_event:
+// normalize_container_number, containers_held_claim_key,
+// container completion pair triggers, and tracking_events immutability triggers.
+// current_decision_id is omitted because approval_decisions does not exist.
+model Container {
+  id                        String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  freightBookingId          String                  @map("freight_booking_id") @db.Uuid
+  containerNumberOriginal   String                  @map("container_number_original")
+  containerNumberNormalized String                  @map("container_number_normalized")
+  claimReleasedAt           DateTime?               @map("claim_released_at") @db.Timestamptz(3)
+  completedAt               DateTime?               @map("completed_at") @db.Timestamptz(3)
+  version                   Int                     @default(1)
+  createdAt                 DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  freightBooking            FreightBooking          @relation(fields: [freightBookingId], references: [id], onDelete: Restrict)
+  trackingState             ContainerTrackingState?
+  trackingEvents            TrackingEvent[]
+
+  @@index([freightBookingId])
+  @@map("containers")
+}
+
+model ContainerTrackingState {
+  containerId  String    @id @map("container_id") @db.Uuid
+  eta          DateTime? @db.Timestamptz(3)
+  trackingStatus String? @map("tracking_status")
+  locationText String?   @map("location_text")
+  vesselId     String?   @map("vessel_id") @db.Uuid
+  voyageId     String?   @map("voyage_id") @db.Uuid
+  delaySince   DateTime? @map("delay_since") @db.Timestamptz(3)
+  version      Int       @default(1)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  container    Container @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  vessel       Vessel?   @relation(fields: [vesselId], references: [id], onDelete: Restrict)
+  voyage       Voyage?   @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+
+  @@index([vesselId])
+  @@index([voyageId])
+  @@map("container_tracking_states")
+}
+
+model TrackingEvent {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  containerId      String    @map("container_id") @db.Uuid
+  source           String
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(3)
+  receivedAt       DateTime  @map("received_at") @db.Timestamptz(3)
+  payload          Json
+  processingStatus String    @map("processing_status")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  actorUserId      String    @map("actor_user_id") @db.Uuid
+  container        Container @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  actor            User      @relation("TrackingEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([containerId])
+  @@index([actorUserId])
+  @@map("tracking_events")
 }

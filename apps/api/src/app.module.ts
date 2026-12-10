@@ -13,6 +13,7 @@ import { SpareBookingsModule } from "./spare-space/spare-bookings.module";
 import { DestinationsModule } from "./destinations/destinations.module";
 import { CutoffsModule } from "./cut-offs/cut-offs.module";
 import { FreightBookingsModule } from "./freight-bookings/freight-bookings.module";
+import { TrackingEventsModule } from "./tracking-events/tracking-events.module";
 import { PartiesModule } from "./parties/parties.module";
 import { UsersModule } from "./users/users.module";
 
@@ -78,6 +79,7 @@ export const redactPaths = [
     DestinationsModule,
     PartiesModule,
     FreightBookingsModule,
+    TrackingEventsModule,
     CutoffsModule,
     CarriersModule,
     VesselsModule,

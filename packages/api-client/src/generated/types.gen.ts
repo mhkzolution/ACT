@@ -1632,6 +1632,17 @@ export type UpdateDocTaskResponses = {
     200: unknown;
 };
 
+export type CreateManualTrackingEventData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tracking-events';
+};
+
+export type CreateManualTrackingEventResponses = {
+    201: unknown;
+};
+
 export type ListVoyageCutoffsData = {
     body?: never;
     path: {

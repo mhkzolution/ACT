@@ -2229,6 +2229,26 @@
         ]
       }
     },
+    "/api/v1/tracking-events": {
+      "post": {
+        "operationId": "createManualTrackingEvent",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "tracking-events"
+        ]
+      }
+    },
     "/api/v1/voyages/{voyageId}/cut-offs": {
       "get": {
         "operationId": "listVoyageCutoffs",
