@@ -19,6 +19,20 @@ const historyTriggers = [
   ["idempotency_records", "idempotency_records_append_only"],
   ["tracking_events", "tracking_events_immutable"],
   ["tracking_events", "tracking_events_no_truncate"],
+  ["tracking_change_history", "tracking_change_history_append_only"],
+  ["tracking_change_history", "tracking_change_history_no_truncate"],
+  ["tracking_event_review_history", "tracking_event_review_history_append_only"],
+  ["tracking_event_review_history", "tracking_event_review_history_no_truncate"],
+  ["proposal_versions", "proposal_versions_append_only"],
+  ["proposal_versions", "proposal_versions_no_truncate"],
+  ["approval_rounds", "approval_rounds_append_only"],
+  ["approval_rounds", "approval_rounds_no_truncate"],
+  ["approval_decisions", "approval_decisions_append_only"],
+  ["approval_decisions", "approval_decisions_no_truncate"],
+  ["tracking_notifications", "tracking_notifications_no_delete"],
+  ["tracking_notifications", "tracking_notifications_no_truncate"],
+  ["tracking_email_deliveries", "tracking_email_deliveries_append_only"],
+  ["tracking_email_deliveries", "tracking_email_deliveries_no_truncate"],
   ["allocation_voyage_replacements", "allocation_voyage_replacements_append_only"],
   ["allocation_voyage_replacements", "allocation_voyage_replacements_no_truncate"],
 ] as const;
@@ -337,6 +351,186 @@ async function deleteFreightBookings(
       SELECT to_regclass('public.tracking_events')::text AS present
     `;
     if (trackingEvents[0]?.present) {
+      const proposals = await tx.$queryRaw<Array<{ present: string | null }>>`
+        SELECT to_regclass('public.tracking_proposals')::text AS present
+      `;
+      if (proposals[0]?.present) {
+        await tx.$executeRaw`
+          DELETE FROM tracking_email_deliveries
+          WHERE tracking_notification_id IN (
+            SELECT n.id FROM tracking_notifications n
+            WHERE n.container_id IN (
+              SELECT c.id FROM containers c
+              JOIN freight_bookings b ON b.id = c.freight_booking_id
+              WHERE b.customer_id = ANY(${customers}::uuid[])
+                 OR b.shipper_id = ANY(${shippers}::uuid[])
+                 OR b.consignee_id = ANY(${consignees}::uuid[])
+                 OR b.voyage_id = ANY(${voyages}::uuid[])
+                 OR b.created_by_user_id = ${userId}::uuid
+                 OR b.cancelled_by_user_id = ${userId}::uuid
+            )
+            OR n.recipient_user_id = ${userId}::uuid
+          )`;
+        await tx.$executeRaw`
+          DELETE FROM tracking_notifications
+          WHERE container_id IN (
+            SELECT c.id FROM containers c
+            JOIN freight_bookings b ON b.id = c.freight_booking_id
+            WHERE b.customer_id = ANY(${customers}::uuid[])
+               OR b.shipper_id = ANY(${shippers}::uuid[])
+               OR b.consignee_id = ANY(${consignees}::uuid[])
+               OR b.voyage_id = ANY(${voyages}::uuid[])
+               OR b.created_by_user_id = ${userId}::uuid
+               OR b.cancelled_by_user_id = ${userId}::uuid
+          )
+          OR recipient_user_id = ${userId}::uuid`;
+        await tx.$executeRaw`
+          UPDATE container_tracking_states
+          SET current_decision_id = NULL
+          WHERE current_decision_id IN (
+            SELECT id FROM approval_decisions WHERE actor_user_id = ${userId}::uuid
+          )`;
+        await tx.$executeRaw`
+          UPDATE container_tracking_states
+          SET current_decision_id = NULL
+          WHERE container_id IN (
+            SELECT c.id FROM containers c
+            JOIN freight_bookings b ON b.id = c.freight_booking_id
+            WHERE b.customer_id = ANY(${customers}::uuid[])
+               OR b.shipper_id = ANY(${shippers}::uuid[])
+               OR b.consignee_id = ANY(${consignees}::uuid[])
+               OR b.voyage_id = ANY(${voyages}::uuid[])
+               OR b.created_by_user_id = ${userId}::uuid
+               OR b.cancelled_by_user_id = ${userId}::uuid
+          )`;
+        await tx.$executeRaw`
+          DELETE FROM bulk_approval_results
+          WHERE actor_user_id = ${userId}::uuid
+             OR proposal_id IN (
+               SELECT p.id FROM tracking_proposals p
+               JOIN tracking_events e ON e.id = p.original_event_id
+               WHERE e.container_id IN (
+                 SELECT c.id FROM containers c
+                 JOIN freight_bookings b ON b.id = c.freight_booking_id
+                 WHERE b.customer_id = ANY(${customers}::uuid[])
+                    OR b.shipper_id = ANY(${shippers}::uuid[])
+                    OR b.consignee_id = ANY(${consignees}::uuid[])
+                    OR b.voyage_id = ANY(${voyages}::uuid[])
+                    OR b.created_by_user_id = ${userId}::uuid
+                    OR b.cancelled_by_user_id = ${userId}::uuid
+               )
+             )`;
+        await tx.$executeRaw`
+          DELETE FROM bulk_approval_receipts WHERE user_id = ${userId}::uuid`;
+        await tx.$executeRaw`
+          DELETE FROM approval_decisions
+          WHERE actor_user_id = ${userId}::uuid
+             OR proposal_version_id IN (
+               SELECT v.id FROM proposal_versions v
+               JOIN tracking_proposals p ON p.id = v.tracking_proposal_id
+               JOIN tracking_events e ON e.id = p.original_event_id
+               WHERE e.container_id IN (
+                 SELECT c.id FROM containers c
+                 JOIN freight_bookings b ON b.id = c.freight_booking_id
+                 WHERE b.customer_id = ANY(${customers}::uuid[])
+                    OR b.shipper_id = ANY(${shippers}::uuid[])
+                    OR b.consignee_id = ANY(${consignees}::uuid[])
+                    OR b.voyage_id = ANY(${voyages}::uuid[])
+                    OR b.created_by_user_id = ${userId}::uuid
+                    OR b.cancelled_by_user_id = ${userId}::uuid
+               )
+             )`;
+        await tx.$executeRaw`
+          DELETE FROM approval_rounds
+          WHERE actor_user_id = ${userId}::uuid
+             OR proposal_version_id IN (
+               SELECT v.id FROM proposal_versions v
+               JOIN tracking_proposals p ON p.id = v.tracking_proposal_id
+               JOIN tracking_events e ON e.id = p.original_event_id
+               WHERE e.container_id IN (
+                 SELECT c.id FROM containers c
+                 JOIN freight_bookings b ON b.id = c.freight_booking_id
+                 WHERE b.customer_id = ANY(${customers}::uuid[])
+                    OR b.shipper_id = ANY(${shippers}::uuid[])
+                    OR b.consignee_id = ANY(${consignees}::uuid[])
+                    OR b.voyage_id = ANY(${voyages}::uuid[])
+                    OR b.created_by_user_id = ${userId}::uuid
+                    OR b.cancelled_by_user_id = ${userId}::uuid
+               )
+             )`;
+        await tx.$executeRaw`
+          DELETE FROM proposal_versions
+          WHERE actor_user_id = ${userId}::uuid
+             OR tracking_proposal_id IN (
+               SELECT p.id FROM tracking_proposals p
+               JOIN tracking_events e ON e.id = p.original_event_id
+               WHERE e.container_id IN (
+                 SELECT c.id FROM containers c
+                 JOIN freight_bookings b ON b.id = c.freight_booking_id
+                 WHERE b.customer_id = ANY(${customers}::uuid[])
+                    OR b.shipper_id = ANY(${shippers}::uuid[])
+                    OR b.consignee_id = ANY(${consignees}::uuid[])
+                    OR b.voyage_id = ANY(${voyages}::uuid[])
+                    OR b.created_by_user_id = ${userId}::uuid
+                    OR b.cancelled_by_user_id = ${userId}::uuid
+               )
+             )`;
+        await tx.$executeRaw`
+          DELETE FROM tracking_proposals
+          WHERE actor_user_id = ${userId}::uuid
+             OR original_event_id IN (
+               SELECT e.id FROM tracking_events e
+               WHERE e.container_id IN (
+                 SELECT c.id FROM containers c
+                 JOIN freight_bookings b ON b.id = c.freight_booking_id
+                 WHERE b.customer_id = ANY(${customers}::uuid[])
+                    OR b.shipper_id = ANY(${shippers}::uuid[])
+                    OR b.consignee_id = ANY(${consignees}::uuid[])
+                    OR b.voyage_id = ANY(${voyages}::uuid[])
+                    OR b.created_by_user_id = ${userId}::uuid
+                    OR b.cancelled_by_user_id = ${userId}::uuid
+               )
+             )`;
+        await tx.$executeRaw`
+          DELETE FROM tracking_event_review_history
+          WHERE actor_user_id = ${userId}::uuid
+             OR tracking_event_id IN (
+               SELECT e.id FROM tracking_events e
+               WHERE e.container_id IN (
+                 SELECT c.id FROM containers c
+                 JOIN freight_bookings b ON b.id = c.freight_booking_id
+                 WHERE b.customer_id = ANY(${customers}::uuid[])
+                    OR b.shipper_id = ANY(${shippers}::uuid[])
+                    OR b.consignee_id = ANY(${consignees}::uuid[])
+                    OR b.voyage_id = ANY(${voyages}::uuid[])
+                    OR b.created_by_user_id = ${userId}::uuid
+                    OR b.cancelled_by_user_id = ${userId}::uuid
+               )
+             )`;
+        await tx.$executeRaw`
+          DELETE FROM worker_jobs
+          WHERE job_type IN (
+            'tracking_event_validate', 'bulk_proposal_approval', 'tracking_email_send',
+            'delay_reconciliation', 'bulk_receipt_cleanup', 'notification_retention'
+          )`;
+      }
+      const trackingHistory = await tx.$queryRaw<Array<{ present: string | null }>>`
+        SELECT to_regclass('public.tracking_change_history')::text AS present
+      `;
+      if (trackingHistory[0]?.present) {
+        await tx.$executeRaw`
+          DELETE FROM tracking_change_history
+          WHERE container_id IN (
+            SELECT c.id FROM containers c
+            JOIN freight_bookings b ON b.id = c.freight_booking_id
+            WHERE b.customer_id = ANY(${customers}::uuid[])
+               OR b.shipper_id = ANY(${shippers}::uuid[])
+               OR b.consignee_id = ANY(${consignees}::uuid[])
+               OR b.voyage_id = ANY(${voyages}::uuid[])
+               OR b.created_by_user_id = ${userId}::uuid
+               OR b.cancelled_by_user_id = ${userId}::uuid
+          )`;
+      }
       await tx.$executeRaw`
         DELETE FROM tracking_events
         WHERE container_id IN (

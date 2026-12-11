@@ -288,7 +288,7 @@ describe("manual tracking events", () => {
     expect(definition[0]?.definition).toContain("tracking_event_create");
     expect(definition[0]?.definition).toContain("freight_booking_create");
     expect(definition[0]?.definition).toContain("reserve");
-    expect(definition[0]?.definition).not.toContain("tracking_manual_update");
+    expect(definition[0]?.definition).toContain("tracking_manual_update");
   });
 });
 

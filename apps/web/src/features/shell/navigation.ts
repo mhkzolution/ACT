@@ -60,6 +60,22 @@ export function navigationFor(permissions: PermissionMap, role?: string): NavGro
       label: "Freight Booking",
     });
   }
+  if (canRead(role, permissions, "tracking.view")) {
+    operations.push({
+      href: "/tracking",
+      label: "Tracking",
+    });
+    operations.push({
+      href: "/tracking/notifications",
+      label: "Tracking notifications",
+    });
+  }
+  if (permits(role, permissions, "notification_settings.manage", "manage")) {
+    operations.push({
+      href: "/tracking/email-settings",
+      label: "Tracking email",
+    });
+  }
   if (canRead(role, permissions, "voyage.view")) {
     operations.push({
       href: "/voyages",
@@ -107,6 +123,9 @@ const CRUMB_LABELS: Record<string, string> = {
   "spare-bookings": "Spare bookings",
   "actual-bookings": "Actual bookings",
   "freight-bookings": "Freight Booking",
+  tracking: "Tracking",
+  notifications: "Notifications",
+  "email-settings": "Email settings",
   users: "User Management",
   login: "Sign in",
   new: "New",

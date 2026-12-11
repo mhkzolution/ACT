@@ -56,6 +56,9 @@ const CONFIRMED_KEYS = [
   "doc_task.manage",
   "notification_settings.manage",
   "tracking_event.create",
+  "tracking.view",
+  "tracking.current.update",
+  "tracking.approval.manage",
 ] as const;
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -212,6 +215,81 @@ describe("permission foundation", () => {
       ]),
     );
     expect(rows.filter((row) => row.permissionKey === "tracking_event.create")).toHaveLength(4);
+  });
+
+  it("grants tracking.view to ADMIN, CS, and DOC and leaves SUPER_ADMIN without a row", async () => {
+    const rows = await loadRows();
+    const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "tracking.view" } });
+    expect(permission.id).toBe("20000000-0000-4000-8000-000000000046");
+    expect(permission.resource).toBe("tracking");
+    expect(permission.action).toBe("view");
+    expect(effectivePermission(rows, "ADMIN", "tracking.view")).toBe("view");
+    expect(effectivePermission(rows, "CS", "tracking.view")).toBe("view");
+    expect(effectivePermission(rows, "DOC", "tracking.view")).toBe("view");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "tracking.view")).toBe("missing");
+    expect(permits("SUPER_ADMIN", "missing", "view")).toBe(true);
+    expect(permits("ADMIN", "missing", "view")).toBe(false);
+    expect(permits("DOC", "view", "view")).toBe(true);
+    const grants = rows.filter((row) => row.permissionKey === "tracking.view");
+    expect(grants).toHaveLength(3);
+    expect(grants).toEqual(
+      expect.arrayContaining([
+        { roleCode: "ADMIN", permissionKey: "tracking.view", effect: "view" },
+        { roleCode: "CS", permissionKey: "tracking.view", effect: "view" },
+        { roleCode: "DOC", permissionKey: "tracking.view", effect: "view" },
+      ]),
+    );
+    expect(effectivePermission(rows, "DOC", "booking.update")).toBe("deny");
+  });
+
+  it("grants tracking.current.update to ADMIN, CS, and DOC and leaves SUPER_ADMIN without a row", async () => {
+    const rows = await loadRows();
+    const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "tracking.current.update" } });
+    expect(permission.id).toBe("20000000-0000-4000-8000-000000000047");
+    expect(permission.resource).toBe("tracking");
+    expect(permission.action).toBe("current.update");
+    expect(effectivePermission(rows, "ADMIN", "tracking.current.update")).toBe("manage");
+    expect(effectivePermission(rows, "CS", "tracking.current.update")).toBe("manage");
+    expect(effectivePermission(rows, "DOC", "tracking.current.update")).toBe("manage");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "tracking.current.update")).toBe("missing");
+    expect(permits("SUPER_ADMIN", "missing", "manage")).toBe(true);
+    expect(permits("ADMIN", "missing", "manage")).toBe(false);
+    expect(permits("CS", "view", "manage")).toBe(false);
+    expect(permits("DOC", "manage", "manage")).toBe(true);
+    const grants = rows.filter((row) => row.permissionKey === "tracking.current.update");
+    expect(grants).toHaveLength(3);
+    expect(grants).toEqual(
+      expect.arrayContaining([
+        { roleCode: "ADMIN", permissionKey: "tracking.current.update", effect: "manage" },
+        { roleCode: "CS", permissionKey: "tracking.current.update", effect: "manage" },
+        { roleCode: "DOC", permissionKey: "tracking.current.update", effect: "manage" },
+      ]),
+    );
+  });
+
+  it("grants tracking.approval.manage to ADMIN, CS, and DOC and leaves SUPER_ADMIN without a row", async () => {
+    const rows = await loadRows();
+    const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "tracking.approval.manage" } });
+    expect(permission.id).toBe("20000000-0000-4000-8000-000000000048");
+    expect(permission.resource).toBe("tracking.approval");
+    expect(permission.action).toBe("manage");
+    expect(effectivePermission(rows, "ADMIN", "tracking.approval.manage")).toBe("manage");
+    expect(effectivePermission(rows, "CS", "tracking.approval.manage")).toBe("manage");
+    expect(effectivePermission(rows, "DOC", "tracking.approval.manage")).toBe("manage");
+    expect(effectivePermission(rows, "SUPER_ADMIN", "tracking.approval.manage")).toBe("missing");
+    expect(permits("SUPER_ADMIN", "missing", "manage")).toBe(true);
+    expect(permits("ADMIN", "missing", "manage")).toBe(false);
+    expect(permits("DOC", "view", "manage")).toBe(false);
+    const grants = rows.filter((row) => row.permissionKey === "tracking.approval.manage");
+    expect(grants).toHaveLength(3);
+    expect(grants).toEqual(
+      expect.arrayContaining([
+        { roleCode: "ADMIN", permissionKey: "tracking.approval.manage", effect: "manage" },
+        { roleCode: "CS", permissionKey: "tracking.approval.manage", effect: "manage" },
+        { roleCode: "DOC", permissionKey: "tracking.approval.manage", effect: "manage" },
+      ]),
+    );
+    expect(grants.some((row) => row.roleCode === "SUPER_ADMIN")).toBe(false);
   });
 
   it("denies DOC booking and spare space updates and allows Super Admin", async () => {

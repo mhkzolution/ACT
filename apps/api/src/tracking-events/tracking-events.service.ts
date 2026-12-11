@@ -9,6 +9,7 @@ import {
   isPgError,
   withIdempotency,
 } from "../spare-space/idempotency";
+import { enqueueValidation } from "../tracking/tracking-approval";
 import { trackingEventFingerprint, type CreateTrackingEventInput } from "./tracking-event.rules";
 
 const NOT_FOUND = { statusCode: 404, message: "Container not found" };
@@ -98,6 +99,7 @@ export class TrackingEventsService implements OnModuleDestroy {
       if (!row) {
         throw commandFailure(NOT_FOUND);
       }
+      await enqueueValidation(client, row.id);
       return present(row);
     } catch (error) {
       if (error instanceof CommandFailure) {

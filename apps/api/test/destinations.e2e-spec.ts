@@ -88,6 +88,14 @@ describe("destinations", () => {
       expect(first.code).toBe("DST-000001");
     }
     expect(first.code).toMatch(/^DST-\d{6}$/);
+    const owner = await ownerDb();
+    await owner.$executeRaw`
+      DELETE FROM destination_code_reservations
+      WHERE numeric_value = ${numeric(first.code) + 1}
+        AND NOT EXISTS (
+          SELECT 1 FROM destinations WHERE numeric_code = destination_code_reservations.numeric_value
+        )
+    `;
     const second = await createDestination(app, adminToken, { name: "Bangkok", country: "TH" });
     destinationIds.push(second.id);
     expect(numeric(second.code)).toBe(numeric(first.code) + 1);
@@ -96,7 +104,18 @@ describe("destinations", () => {
   it("skips a reserved future number and keeps an edited code reserved", async () => {
     const current = await createDestination(app, adminToken, { name: "Skip", country: "SG" });
     destinationIds.push(current.id);
-    const future = numeric(current.code) + 5;
+    const owner = await ownerDb();
+    const highest = await owner.$queryRaw<Array<{ max: number }>>`
+      SELECT COALESCE(MAX(numeric_code), 0)::int AS max FROM destinations
+    `;
+    const future = Math.max(numeric(current.code) + 5, Number(highest[0]?.max ?? 0) + 5);
+    await owner.$executeRaw`
+      DELETE FROM destination_code_reservations
+      WHERE numeric_value >= ${future}
+        AND NOT EXISTS (
+          SELECT 1 FROM destinations WHERE numeric_code = destination_code_reservations.numeric_value
+        )
+    `;
     await prisma.destinationCodeReservation.create({
       data: { numericValue: future, source: "manual" },
     });

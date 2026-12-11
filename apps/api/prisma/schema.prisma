@@ -113,6 +113,15 @@ model User {
   voyageCutoffsCreated     VoyageCutoff[]               @relation("VoyageCutoffCreator")
   voyageCutoffFieldChanges VoyageCutoffFieldChange[]    @relation("VoyageCutoffChangeActor")
   trackingEventsCreated    TrackingEvent[]              @relation("TrackingEventActor")
+  trackingChanges          TrackingChangeHistory[]      @relation("TrackingChangeActor")
+  trackingReviews          TrackingEventReviewHistory[] @relation("TrackingReviewActor")
+  trackingProposals        TrackingProposal[]           @relation("TrackingProposalActor")
+  proposalVersions         ProposalVersion[]            @relation("ProposalVersionActor")
+  approvalRounds           ApprovalRound[]              @relation("ApprovalRoundActor")
+  approvalDecisions        ApprovalDecision[]           @relation("ApprovalDecisionActor")
+  trackingNotifications    TrackingNotification[]       @relation("TrackingNotificationRecipient")
+  bulkApprovalReceipts     BulkApprovalReceipt[]
+  bulkApprovalResults      BulkApprovalResult[]         @relation("BulkApprovalResultActor")
 
   @@unique([email])
   @@index([roleId])
@@ -304,6 +313,7 @@ model Vessel {
   fieldChanges    VesselFieldChange[]
   voyages         Voyage[]
   trackingStates  ContainerTrackingState[]
+  proposalVersions ProposalVersion[]
 
   @@index([carrierId])
   @@index([createdByUserId])
@@ -357,6 +367,7 @@ model Voyage {
   replacementsFrom AllocationVoyageReplacement[] @relation("ReplacementPreviousVoyage")
   replacementsTo   AllocationVoyageReplacement[] @relation("ReplacementNewVoyage")
   trackingStates   ContainerTrackingState[]
+  proposalVersions ProposalVersion[]
 
   @@unique([vesselId, voyageNumber])
   @@index([vesselId])
@@ -1026,7 +1037,8 @@ model VoyageCutoffFieldChange {
 // SQL-only in 20261210150000_manual_tracking_event:
 // normalize_container_number, containers_held_claim_key,
 // container completion pair triggers, and tracking_events immutability triggers.
-// current_decision_id is omitted because approval_decisions does not exist.
+// Proposal, approval, notification, and worker tables are added in
+// 20261211120000_tracking_consolidated. Their append-only triggers are SQL-only.
 model Container {
   id                        String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   freightBookingId          String                  @map("freight_booking_id") @db.Uuid
@@ -1040,6 +1052,8 @@ model Container {
   freightBooking            FreightBooking          @relation(fields: [freightBookingId], references: [id], onDelete: Restrict)
   trackingState             ContainerTrackingState?
   trackingEvents            TrackingEvent[]
+  trackingChanges           TrackingChangeHistory[]
+  trackingNotifications     TrackingNotification[]
 
   @@index([freightBookingId])
   @@map("containers")
@@ -1053,11 +1067,15 @@ model ContainerTrackingState {
   vesselId     String?   @map("vessel_id") @db.Uuid
   voyageId     String?   @map("voyage_id") @db.Uuid
   delaySince   DateTime? @map("delay_since") @db.Timestamptz(3)
+  currentDecisionId String? @map("current_decision_id") @db.Uuid
+  currentEventOccurredAt DateTime? @map("current_event_occurred_at") @db.Timestamptz(3)
+  manualCorrectedAt DateTime? @map("manual_corrected_at") @db.Timestamptz(3)
   version      Int       @default(1)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   container    Container @relation(fields: [containerId], references: [id], onDelete: Restrict)
   vessel       Vessel?   @relation(fields: [vesselId], references: [id], onDelete: Restrict)
   voyage       Voyage?   @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+  currentDecision ApprovalDecision? @relation("CurrentTrackingDecision", fields: [currentDecisionId], references: [id], onDelete: Restrict)
 
   @@index([vesselId])
   @@index([voyageId])
@@ -1074,10 +1092,209 @@ model TrackingEvent {
   processingStatus String    @map("processing_status")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   actorUserId      String    @map("actor_user_id") @db.Uuid
-  container        Container @relation(fields: [containerId], references: [id], onDelete: Restrict)
-  actor            User      @relation("TrackingEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  container        Container               @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  actor            User                    @relation("TrackingEventActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  trackingChanges  TrackingChangeHistory[]
+  reviewHistory    TrackingEventReviewHistory[]
+  proposals        TrackingProposal[]
 
   @@index([containerId])
   @@index([actorUserId])
   @@map("tracking_events")
+}
+
+// Append-only trigger, field-name check, and reason check live in
+// 20261211110000_tracking_current_update. tracking_event_id stays null
+// for a manual correction. Container.version is the client lock.
+model TrackingChangeHistory {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  containerId     String         @map("container_id") @db.Uuid
+  trackingEventId String?        @map("tracking_event_id") @db.Uuid
+  fieldName       String         @map("field_name")
+  previousValue   String?        @map("previous_value")
+  newValue        String?        @map("new_value")
+  reason          String
+  actorUserId     String         @map("actor_user_id") @db.Uuid
+  transactionId   String         @map("transaction_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  container       Container      @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  trackingEvent   TrackingEvent? @relation(fields: [trackingEventId], references: [id], onDelete: Restrict)
+  actor           User           @relation("TrackingChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([containerId, createdAt])
+  @@index([actorUserId])
+  @@index([transactionId])
+  @@map("tracking_change_history")
+}
+
+model TrackingEventReviewHistory {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trackingEventId String        @map("tracking_event_id") @db.Uuid
+  reasonCode      String        @map("reason_code")
+  reason          String
+  actorUserId     String        @map("actor_user_id") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  trackingEvent   TrackingEvent @relation(fields: [trackingEventId], references: [id], onDelete: Restrict)
+  actor           User          @relation("TrackingReviewActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([trackingEventId])
+  @@map("tracking_event_review_history")
+}
+
+model TrackingProposal {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  originalEventId String            @map("original_event_id") @db.Uuid
+  proposalStatus  String            @map("proposal_status")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  actorUserId     String            @map("actor_user_id") @db.Uuid
+  originalEvent   TrackingEvent     @relation(fields: [originalEventId], references: [id], onDelete: Restrict)
+  actor           User              @relation("TrackingProposalActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  versions        ProposalVersion[]
+  bulkResults     BulkApprovalResult[]
+
+  @@index([originalEventId])
+  @@map("tracking_proposals")
+}
+
+model ProposalVersion {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trackingProposalId String            @map("tracking_proposal_id") @db.Uuid
+  eta                DateTime?         @db.Timestamptz(3)
+  trackingStatus     String?           @map("tracking_status")
+  locationText       String?           @map("location_text")
+  vesselId           String?           @map("vessel_id") @db.Uuid
+  voyageId           String?           @map("voyage_id") @db.Uuid
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  actorUserId        String            @map("actor_user_id") @db.Uuid
+  proposal           TrackingProposal  @relation(fields: [trackingProposalId], references: [id], onDelete: Restrict)
+  vessel             Vessel?           @relation(fields: [vesselId], references: [id], onDelete: Restrict)
+  voyage             Voyage?           @relation(fields: [voyageId], references: [id], onDelete: Restrict)
+  actor              User              @relation("ProposalVersionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  rounds             ApprovalRound[]
+  decisions          ApprovalDecision[]
+
+  @@index([trackingProposalId])
+  @@map("proposal_versions")
+}
+
+model ApprovalRound {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  proposalVersionId String           @map("proposal_version_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  actorUserId       String           @map("actor_user_id") @db.Uuid
+  proposalVersion   ProposalVersion  @relation(fields: [proposalVersionId], references: [id], onDelete: Restrict)
+  actor             User             @relation("ApprovalRoundActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  decision          ApprovalDecision?
+
+  @@index([proposalVersionId])
+  @@map("approval_rounds")
+}
+
+model ApprovalDecision {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  approvalRoundId    String         @unique @map("approval_round_id") @db.Uuid
+  proposalVersionId  String         @map("proposal_version_id") @db.Uuid
+  applied            Boolean
+  historicalOnly     Boolean        @map("historical_only")
+  retroactive        Boolean
+  reason             String
+  actorUserId        String         @map("actor_user_id") @db.Uuid
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  approvalRound      ApprovalRound  @relation(fields: [approvalRoundId], references: [id], onDelete: Restrict)
+  proposalVersion    ProposalVersion @relation(fields: [proposalVersionId], references: [id], onDelete: Restrict)
+  actor              User           @relation("ApprovalDecisionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  currentStates      ContainerTrackingState[] @relation("CurrentTrackingDecision")
+  bulkResults        BulkApprovalResult[]
+
+  @@map("approval_decisions")
+}
+
+model TrackingNotification {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channel          String
+  situation        String
+  recipientUserId  String    @map("recipient_user_id") @db.Uuid
+  freightBookingId String?   @map("freight_booking_id") @db.Uuid
+  containerId      String?   @map("container_id") @db.Uuid
+  transactionId    String?   @map("transaction_id") @db.Uuid
+  payload          Json
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt           DateTime? @map("read_at") @db.Timestamptz(3)
+  recipient        User      @relation("TrackingNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
+  container        Container? @relation(fields: [containerId], references: [id], onDelete: Restrict)
+  delivery         TrackingEmailDelivery?
+
+  @@unique([transactionId, situation, recipientUserId, channel])
+  @@index([recipientUserId, createdAt])
+  @@map("tracking_notifications")
+}
+
+model TrackingEmailDelivery {
+  id                     String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  trackingNotificationId String               @unique @map("tracking_notification_id") @db.Uuid
+  state                  String
+  attemptedAt            DateTime             @default(now()) @map("attempted_at") @db.Timestamptz(3)
+  errorText              String?              @map("error_text")
+  notification           TrackingNotification @relation(fields: [trackingNotificationId], references: [id], onDelete: Restrict)
+
+  @@map("tracking_email_deliveries")
+}
+
+model TrackingEmailSetting {
+  situation    String   @id
+  emailEnabled Boolean  @map("email_enabled")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("tracking_email_settings")
+}
+
+model WorkerJob {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobType        String    @map("job_type")
+  payload        Json
+  idempotencyKey String    @map("idempotency_key")
+  state          String
+  attemptCount   Int       @default(0) @map("attempt_count")
+  leaseToken     String?   @map("lease_token") @db.Uuid
+  lockedBy       String?   @map("locked_by")
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(3)
+  nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError      String?   @map("last_error")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(3)
+
+  @@unique([jobType, idempotencyKey])
+  @@map("worker_jobs")
+}
+
+model BulkApprovalReceipt {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  idempotencyKey String    @map("idempotency_key")
+  fingerprint    String
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(3)
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(3)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  results        BulkApprovalResult[]
+
+  @@unique([userId, idempotencyKey])
+  @@map("bulk_approval_receipts")
+}
+
+model BulkApprovalResult {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  receiptId   String              @map("receipt_id") @db.Uuid
+  proposalId  String              @map("proposal_id") @db.Uuid
+  outcome     String
+  decisionId  String?             @map("decision_id") @db.Uuid
+  actorUserId String              @map("actor_user_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  receipt     BulkApprovalReceipt @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  proposal    TrackingProposal    @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  decision    ApprovalDecision?   @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  actor       User                @relation("BulkApprovalResultActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@unique([receiptId, proposalId])
+  @@map("bulk_approval_results")
 }

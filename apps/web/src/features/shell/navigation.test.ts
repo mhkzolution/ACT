@@ -69,6 +69,22 @@ describe("application navigation", () => {
     expect(links).not.toContain("/spare-bookings/new");
   });
 
+  it("shows Tracking only when tracking.view is granted", () => {
+    expect(labels({ "tracking.view": "view" })).toContain("Tracking");
+    expect(hrefs({ "tracking.view": "view" })).toContain("/tracking");
+    expect(hrefs({ "tracking.view": "manage" })).toContain("/tracking");
+    expect(labels(cs)).not.toContain("Tracking");
+    expect(hrefs({ "booking.view": "manage" })).not.toContain("/tracking");
+    expect(hrefs({ "tracking.view": "deny" })).not.toContain("/tracking");
+  });
+
+  it("shows Tracking for SUPER_ADMIN when tracking.view is missing or deny", () => {
+    expect(navigationFor({}, "SUPER_ADMIN").flatMap((group) => group.items.map((item) => item.href))).toContain("/tracking");
+    expect(
+      navigationFor({ "tracking.view": "deny" }, "SUPER_ADMIN").flatMap((group) => group.items.map((item) => item.href)),
+    ).toContain("/tracking");
+  });
+
   it("shows User Management only when users.manage is granted", () => {
     expect(labels({ "users.manage": "manage" })).toContain("User Management");
     expect(hrefs({ "users.manage": "manage" })).toContain("/users");
