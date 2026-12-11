@@ -12,6 +12,7 @@ import {
   Plus,
   Route,
   Ship,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/spare-bookings": Boxes,
   "/actual-bookings": ClipboardCheck,
   "/actual-bookings/new": Plus,
+  "/users": UserCog,
 };
 
 export function NavIcon({ href, label }: { href: string; label: string }) {

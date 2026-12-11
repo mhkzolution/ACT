@@ -1,4 +1,4 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class UserRecordDto {
   @ApiProperty()
@@ -6,6 +6,15 @@ export class UserRecordDto {
 
   @ApiProperty()
   email!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  firstName!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  lastName!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  nickname!: string | null;
 
   @ApiProperty({ example: "CS" })
   role!: string;
@@ -46,6 +55,15 @@ export class RoleRecordDto {
 }
 
 export class CreateUserDto {
+  @ApiProperty({ example: "Ada" })
+  firstName!: string;
+
+  @ApiProperty({ example: "Lovelace" })
+  lastName!: string;
+
+  @ApiProperty({ example: "Addy" })
+  nickname!: string;
+
   @ApiProperty({ example: "user@act.local" })
   email!: string;
 
@@ -75,6 +93,15 @@ export class UpdateUserDto {
 
   @ApiProperty({ example: 1 })
   version!: number;
+
+  @ApiPropertyOptional({ example: "Ada" })
+  firstName?: string;
+
+  @ApiPropertyOptional({ example: "Lovelace" })
+  lastName?: string;
+
+  @ApiPropertyOptional({ example: "Addy" })
+  nickname?: string;
 }
 
 export class UserErrorDto {

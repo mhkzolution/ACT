@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { hashPassword } from "../auth/password-hasher";
 import { PrismaService } from "../prisma/prisma.service";
@@ -6,6 +6,9 @@ import { PrismaService } from "../prisma/prisma.service";
 export type UserRecord = {
   id: string;
   email: string;
+  firstName: string | null;
+  lastName: string | null;
+  nickname: string | null;
   role: string;
   status: "active" | "inactive";
   version: number;
@@ -13,22 +16,42 @@ export type UserRecord = {
   updatedAt: string;
 };
 
+type ProfileInput = {
+  firstName?: string;
+  lastName?: string;
+  nickname?: string;
+};
+
 export type UserListQuery = {
   page: number;
   limit: number;
   order: "asc" | "desc";
+  email?: string;
+  role?: "SUPER_ADMIN" | "ADMIN" | "CS" | "DOC";
+  status?: "active" | "inactive";
 };
+
+export function userListOrder(order: "asc" | "desc"): [{ email: "asc" | "desc" }, { id: "asc" }] {
+  return [{ email: order }, { id: "asc" }];
+}
 
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(query: UserListQuery): Promise<{ items: UserRecord[]; page: number; limit: number; total: number }> {
+    const email = query.email?.toLowerCase() ?? "";
+    const emailIds = email ? await literalEmailIds(this.prisma, email) : undefined;
+    if (emailIds && emailIds.length === 0) {
+      return { items: [], page: query.page, limit: query.limit, total: 0 };
+    }
+    const where = userListWhere(query, emailIds);
     const [total, rows] = await Promise.all([
-      this.prisma.user.count(),
+      this.prisma.user.count({ where }),
       this.prisma.user.findMany({
+        where,
         include: { role: true },
-        orderBy: [{ email: query.order }, { id: "asc" }],
+        orderBy: userListOrder(query.order),
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),
@@ -48,16 +71,20 @@ export class UsersService {
 
   async create(
     actorUserId: string,
-    input: { email: string; password: string; role: string },
+    input: { email: string; password: string; role: string } & Required<ProfileInput>,
   ): Promise<UserRecord> {
     const email = input.email.trim().toLowerCase();
     const passwordHash = await hashPassword(input.password);
+    const profile = storedProfile(input);
     try {
       return await this.prisma.$transaction(async (tx) => {
         const role = await tx.role.findUniqueOrThrow({ where: { code: input.role } });
         const user = await tx.user.create({
           data: {
             email,
+            firstName: profile.firstName,
+            lastName: profile.lastName,
+            nickname: profile.nickname,
             passwordHash,
             roleId: role.id,
             status: "active",
@@ -74,8 +101,14 @@ export class UsersService {
     }
   }
 
-  async updateEmail(actorUserId: string, id: string, emailInput: string, version: number): Promise<UserRecord> {
-    const email = emailInput.trim().toLowerCase();
+  async updateEmail(
+    actorUserId: string,
+    id: string,
+    input: { email: string; version: number } & ProfileInput,
+  ): Promise<UserRecord> {
+    const email = input.email.trim().toLowerCase();
+    const version = input.version;
+    const profile = storedProfile(input);
     try {
       return await this.prisma.$transaction(async (tx) => {
         await lockUser(tx, id);
@@ -86,9 +119,10 @@ export class UsersService {
         if (existing.version !== version) {
           throw new ConflictException({ statusCode: 409, message: "Version conflict" });
         }
+        rejectOtherSuperAdmin(actorUserId, existing);
         const user = await tx.user.update({
           where: { id },
-          data: { email, version: { increment: 1 } },
+          data: { email, ...profile, version: { increment: 1 } },
           include: { role: true },
         });
         await writeAudit(tx, actorUserId, "user.update", user.id);
@@ -110,7 +144,8 @@ export class UsersService {
   ): Promise<UserRecord> {
     const action = status === "active" ? "user.activate" : "user.deactivate";
     return this.prisma.$transaction(async (tx) => {
-      await lockedUser(tx, id, version);
+      const existing = await lockedUser(tx, id, version);
+      rejectOtherSuperAdmin(actorUserId, existing);
       if (status === "inactive") {
         await tx.refreshToken.updateMany({
           where: { userId: id, revokedAt: null },
@@ -129,7 +164,8 @@ export class UsersService {
 
   async changeRole(actorUserId: string, id: string, version: number, roleCode: string): Promise<UserRecord> {
     return this.prisma.$transaction(async (tx) => {
-      await lockedUser(tx, id, version);
+      const existing = await lockedUser(tx, id, version);
+      rejectOtherSuperAdmin(actorUserId, existing);
       const role = await tx.role.findUniqueOrThrow({ where: { code: roleCode } });
       const user = await tx.user.update({
         where: { id },
@@ -152,9 +188,9 @@ async function lockedUser(
   tx: Prisma.TransactionClient,
   id: string,
   version: number,
-): Promise<{ id: string }> {
+): Promise<{ id: string; role: { code: string } }> {
   await lockUser(tx, id);
-  const existing = await tx.user.findUnique({ where: { id } });
+  const existing = await tx.user.findUnique({ where: { id }, include: { role: true } });
   if (!existing) {
     throw new NotFoundException({ statusCode: 404, message: "User not found" });
   }
@@ -162,6 +198,26 @@ async function lockedUser(
     throw new ConflictException({ statusCode: 409, message: "Version conflict" });
   }
   return existing;
+}
+
+function rejectOtherSuperAdmin(actorUserId: string, user: { id: string; role: { code: string } }): void {
+  if (user.role.code === "SUPER_ADMIN" && user.id !== actorUserId) {
+    throw new ForbiddenException({ statusCode: 403, message: "Forbidden" });
+  }
+}
+
+function userListWhere(query: UserListQuery, emailIds?: string[]): Prisma.UserWhereInput {
+  return {
+    ...(emailIds ? { id: { in: emailIds } } : {}),
+    ...(query.role ? { role: { code: query.role } } : {}),
+    ...(query.status ? { status: query.status } : {}),
+  };
+}
+
+function literalEmailIds(prisma: PrismaService, email: string): Promise<string[]> {
+  return prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM users WHERE strpos(email, ${email}) > 0
+  `.then((rows) => rows.map((row) => row.id));
 }
 
 function writeAudit(
@@ -180,9 +236,24 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
+function storedProfile(input: ProfileInput): {
+  firstName?: string;
+  lastName?: string;
+  nickname?: string;
+} {
+  return {
+    ...(input.firstName !== undefined ? { firstName: input.firstName.trim() } : {}),
+    ...(input.lastName !== undefined ? { lastName: input.lastName.trim() } : {}),
+    ...(input.nickname !== undefined ? { nickname: input.nickname.trim() } : {}),
+  };
+}
+
 function toUserRecord(row: {
   id: string;
   email: string;
+  firstName: string | null;
+  lastName: string | null;
+  nickname: string | null;
   status: "active" | "inactive";
   version: number;
   createdAt: Date;
@@ -192,6 +263,9 @@ function toUserRecord(row: {
   return {
     id: row.id,
     email: row.email,
+    firstName: row.firstName,
+    lastName: row.lastName,
+    nickname: row.nickname,
     role: row.role.code,
     status: row.status,
     version: row.version,

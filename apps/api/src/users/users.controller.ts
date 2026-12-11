@@ -37,15 +37,23 @@ import {
 import { UsersManageGuard } from "./users-manage.guard";
 import { UsersService } from "./users.service";
 
-const createSchema = z.object({
+const profileName = z.string().trim().min(1).max(200);
+
+export const createUserBody = z.object({
+  firstName: profileName,
+  lastName: profileName,
+  nickname: profileName,
   email: z.string().trim().min(1).max(320),
   password: z.string().min(1).max(1024),
   role: z.enum(["SUPER_ADMIN", "ADMIN", "CS", "DOC"]),
 });
 
-const updateSchema = z.object({
+export const updateUserBody = z.object({
   email: z.string().trim().min(1).max(320),
   version: z.number().int().min(1),
+  firstName: profileName.optional(),
+  lastName: profileName.optional(),
+  nickname: profileName.optional(),
 });
 
 const userIdSchema = z.string().uuid();
@@ -61,9 +69,12 @@ const roleChangeSchema = z.object({
 
 const listSchema = z.object({
   page: z.coerce.number().int().min(1),
-  limit: z.coerce.number().int().min(1),
+  limit: z.coerce.number().int().min(1).max(100),
   sort: z.literal("email"),
   order: z.enum(["asc", "desc"]),
+  email: z.string().optional(),
+  role: z.enum(["SUPER_ADMIN", "ADMIN", "CS", "DOC"]).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
 });
 
 @ApiTags("users")
@@ -84,6 +95,9 @@ export class UsersController {
       limit: blank(query.limit) ? 20 : query.limit,
       sort: blank(query.sort) ? "email" : query.sort,
       order: blank(query.order) ? "asc" : query.order,
+      email: blank(query.email) ? undefined : query.email,
+      role: blank(query.role) ? undefined : query.role,
+      status: blank(query.status) ? undefined : query.status,
     });
     if (!parsed.success) {
       throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
@@ -106,7 +120,7 @@ export class UsersController {
   @ApiOkResponse({ type: UserRecordDto })
   @ApiConflictResponse({ type: UserErrorDto })
   create(@Req() request: AuthenticatedRequest, @Body() body: CreateUserDto): Promise<UserRecordDto> {
-    const parsed = createSchema.safeParse(body);
+    const parsed = createUserBody.safeParse(body);
     if (!parsed.success || !request.auth) {
       throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
     }
@@ -124,11 +138,11 @@ export class UsersController {
     @Body() body: UpdateUserDto,
   ): Promise<UserRecordDto> {
     const parsedId = userIdSchema.safeParse(id);
-    const parsed = updateSchema.safeParse(body);
+    const parsed = updateUserBody.safeParse(body);
     if (!parsedId.success || !parsed.success || !request.auth) {
       throw new BadRequestException({ statusCode: 400, message: "Invalid request" });
     }
-    return this.users.updateEmail(request.auth.user.id, parsedId.data, parsed.data.email, parsed.data.version);
+    return this.users.updateEmail(request.auth.user.id, parsedId.data, parsed.data);
   }
 
   @Post("users/:id/activate")

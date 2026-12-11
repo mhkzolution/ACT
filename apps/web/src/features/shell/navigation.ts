@@ -84,6 +84,13 @@ export function navigationFor(permissions: PermissionMap, role?: string): NavGro
     groups.push({ label: "Spare Space", items: spare });
   }
 
+  if (permits(role, permissions, "users.manage", "manage")) {
+    groups.push({
+      label: "Administration",
+      items: [{ href: "/users", label: "User Management" }],
+    });
+  }
+
   return groups;
 }
 
@@ -100,6 +107,7 @@ const CRUMB_LABELS: Record<string, string> = {
   "spare-bookings": "Spare bookings",
   "actual-bookings": "Actual bookings",
   "freight-bookings": "Freight Booking",
+  users: "User Management",
   login: "Sign in",
   new: "New",
 };
