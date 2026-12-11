@@ -12,8 +12,6 @@ export type RolePermissionRow = {
   effect: PermissionEffect;
 };
 
-const INHERITED_ROLE_CODES = ["ADMIN", "CS", "DOC"] as const;
-
 export function effectivePermission(
   rows: readonly RolePermissionRow[],
   roleCode: string,
@@ -22,25 +20,7 @@ export function effectivePermission(
   const direct = rows.find(
     (row) => row.roleCode === roleCode && row.permissionKey === permissionKey,
   );
-  if (roleCode !== "SUPER_ADMIN") {
-    return direct?.effect ?? "missing";
-  }
-  if (direct) {
-    return direct.effect;
-  }
-  const inherited = rows.filter(
-    (row) =>
-      row.permissionKey === permissionKey &&
-      INHERITED_ROLE_CODES.some((code) => code === row.roleCode) &&
-      (row.effect === "manage" || row.effect === "view"),
-  );
-  if (inherited.some((row) => row.effect === "manage")) {
-    return "manage";
-  }
-  if (inherited.some((row) => row.effect === "view")) {
-    return "view";
-  }
-  return "missing";
+  return direct?.effect ?? "missing";
 }
 
 export function allows(
@@ -54,4 +34,15 @@ export function allows(
     return effect === "view" || effect === "manage";
   }
   return effect === "manage";
+}
+
+export function permits(
+  role: string | undefined,
+  effect: EffectivePermission,
+  required: "manage" | "view",
+): boolean {
+  if (role === "SUPER_ADMIN") {
+    return true;
+  }
+  return allows(effect, required);
 }

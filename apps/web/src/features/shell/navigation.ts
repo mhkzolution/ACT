@@ -23,14 +23,29 @@ const MASTER_DATA: Array<{ key: string; href: string; label: string }> = [
   { key: "voyage.view", href: "/voyages", label: "Voyages" },
 ];
 
-function canRead(permissions: PermissionMap, key: string): boolean {
+export function permits(
+  role: string | undefined,
+  permissions: PermissionMap,
+  key: string,
+  required: "view" | "manage",
+): boolean {
+  if (role === "SUPER_ADMIN") {
+    return true;
+  }
   const effect = permissions[key];
-  return effect === "view" || effect === "manage";
+  if (required === "view") {
+    return effect === "view" || effect === "manage";
+  }
+  return effect === "manage";
 }
 
-export function navigationFor(permissions: PermissionMap): NavGroup[] {
+function canRead(role: string | undefined, permissions: PermissionMap, key: string): boolean {
+  return permits(role, permissions, key, "view");
+}
+
+export function navigationFor(permissions: PermissionMap, role?: string): NavGroup[] {
   const groups: NavGroup[] = [];
-  const master = MASTER_DATA.filter((item) => canRead(permissions, item.key)).map((item) => ({
+  const master = MASTER_DATA.filter((item) => canRead(role, permissions, item.key)).map((item) => ({
     href: item.href,
     label: item.label,
   }));
@@ -39,13 +54,13 @@ export function navigationFor(permissions: PermissionMap): NavGroup[] {
   }
 
   const operations: NavItem[] = [];
-  if (canRead(permissions, "booking.view")) {
+  if (canRead(role, permissions, "booking.view")) {
     operations.push({
       href: "/freight-bookings",
       label: "Freight Booking",
     });
   }
-  if (canRead(permissions, "voyage.view")) {
+  if (canRead(role, permissions, "voyage.view")) {
     operations.push({
       href: "/voyages",
       label: "Cut-off",
@@ -57,12 +72,12 @@ export function navigationFor(permissions: PermissionMap): NavGroup[] {
   }
 
   const spare: NavItem[] = [];
-  if (canRead(permissions, "spare_space.view")) {
+  if (canRead(role, permissions, "spare_space.view")) {
     spare.push({ href: "/monthly-pools", label: "Monthly pools" });
     spare.push({ href: "/spare-bookings", label: "Spare bookings" });
     spare.push({ href: "/actual-bookings", label: "Actual bookings" });
   }
-  if (permissions["booking.update"] === "manage") {
+  if (permits(role, permissions, "booking.update", "manage")) {
     spare.push({ href: "/actual-bookings/new", label: "New actual booking" });
   }
   if (spare.length > 0) {

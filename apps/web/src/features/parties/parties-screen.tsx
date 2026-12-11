@@ -11,6 +11,7 @@ import { publicApiBaseUrl } from "@/config/public-env";
 import { DemoSummary } from "@/features/demo/demo-views";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 
 type Kind = "customer" | "shipper" | "consignee";
 type PermissionEffect = "manage" | "view" | "deny";
@@ -47,12 +48,13 @@ export function PartiesScreen({ kind, mode, partyId }: { kind: Kind; mode: "list
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { role?: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
   });
   const permissions = session.data?.permissions ?? {};
-  const canUpdate = permissions[`${kind}.create_update`] === "manage";
-  const canCode = permissions[`${kind}.code_update`] === "manage";
-  const canHistory = permissions[`${kind}_history.view`] === "view";
+  const role = session.data?.user?.role;
+  const canUpdate = permits(role, permissions, `${kind}.create_update`, "manage");
+  const canCode = permits(role, permissions, `${kind}.code_update`, "manage");
+  const canHistory = permits(role, permissions, `${kind}_history.view`, "view");
 
   return (
     <main className="page-frame">

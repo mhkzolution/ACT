@@ -108,6 +108,63 @@ describe("permission inspection", () => {
     );
   });
 
+  it("lets SUPER_ADMIN read permissions when security.manage is deny or missing", async () => {
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: "SUPER_ADMIN" } });
+    const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "security.manage" } });
+    const where = { roleId_permissionId: { roleId: role.id, permissionId: permission.id } };
+    const owner = await ownerDb();
+    const original = await owner.rolePermission.findUniqueOrThrow({ where });
+    try {
+      await owner.rolePermission.update({ where, data: { effect: "deny" } });
+      const deniedStored = await request(app.getHttpServer())
+        .get("/api/v1/permissions")
+        .set("Authorization", `Bearer ${superToken}`);
+      expect(deniedStored.status).toBe(200);
+      const session = await request(app.getHttpServer())
+        .get("/api/v1/auth/session")
+        .set("Authorization", `Bearer ${superToken}`);
+      expect(session.status).toBe(200);
+      expect(session.body.user.role).toBe("SUPER_ADMIN");
+      expect(session.body.permissions["security.manage"]).toBe("deny");
+      expect(session.body.permissions["destination_history.export"]).toBe("deny");
+      await owner.rolePermission.delete({ where });
+      const missing = await request(app.getHttpServer())
+        .get("/api/v1/permissions")
+        .set("Authorization", `Bearer ${superToken}`);
+      expect(missing.status).toBe(200);
+      const adminDenied = await request(app.getHttpServer())
+        .get("/api/v1/permissions")
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(adminDenied.status).toBe(403);
+    } finally {
+      await owner.rolePermission.upsert({
+        where,
+        update: { effect: original.effect },
+        create: { roleId: role.id, permissionId: permission.id, effect: original.effect },
+      });
+    }
+  });
+
+  it("rejects an inactive SUPER_ADMIN login", async () => {
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: "SUPER_ADMIN" } });
+    const email = uniqueEmail("inactive-super");
+    createdEmails.push(email);
+    await prisma.user.create({
+      data: {
+        email,
+        passwordHash: await hashPassword("permissions-password-value"),
+        roleId: role.id,
+        status: "inactive",
+      },
+    });
+    const response = await request(app.getHttpServer())
+      .post("/api/v1/auth/login")
+      .send({ email, password: "permissions-password-value" });
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ statusCode: 401, message: "Invalid email or password" });
+    expect(response.body.accessToken).toBeUndefined();
+  });
+
   it("reflects a role permission change on the next request", async () => {
     const role = await prisma.role.findUniqueOrThrow({ where: { code: "DOC" } });
     const permission = await prisma.permission.findUniqueOrThrow({ where: { key: "booking.view" } });

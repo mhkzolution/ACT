@@ -42,6 +42,15 @@ describe("TrackingEventCreateGuard", () => {
     ).toBe(true);
   });
 
+  it("allows SUPER_ADMIN when tracking_event.create is deny or missing", () => {
+    const superAdmin = {
+      user: { id: "user-1", email: "user@act.local", role: "SUPER_ADMIN", status: "active" as const },
+      permissions: { "tracking_event.create": "deny" as const },
+    };
+    expect(guard.canActivate(context(superAdmin))).toBe(true);
+    expect(guard.canActivate(context({ ...superAdmin, permissions: {} }))).toBe(true);
+  });
+
   it("does not accept booking.update in place of tracking_event.create", () => {
     expect(() =>
       guard.canActivate(

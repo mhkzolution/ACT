@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/access-token.guard";
-import { allows, type EffectivePermission } from "../permissions/effective-permission";
+import { permits, type EffectivePermission } from "../permissions/effective-permission";
 
 type AccessLevel = "view" | "manage";
 
@@ -15,7 +15,7 @@ function requirePermission(request: AuthenticatedRequest, key: string, level: Ac
     throw new UnauthorizedException({ statusCode: 401, message: "Unauthorized" });
   }
   const effect: EffectivePermission = request.auth.permissions[key] ?? "missing";
-  if (!allows(effect, level)) {
+  if (!permits(request.auth.user.role, effect, level)) {
     throw new ForbiddenException({ statusCode: 403, message: "Forbidden" });
   }
   return true;

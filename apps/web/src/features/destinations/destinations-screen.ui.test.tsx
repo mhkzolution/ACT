@@ -228,6 +228,17 @@ describe("destination screens", () => {
     expect(screen.queryByText("History")).toBeNull();
     expect(screen.queryByText("Edit destination code")).toBeNull();
   });
+
+  it("shows history for SUPER_ADMIN when destination_history.view is deny", async () => {
+    vi.stubGlobal("fetch", (url: string) => detailFetch(url, {
+      preview: json({ monthlyPoolCount: 0 }),
+      role: "SUPER_ADMIN",
+      permissions: { "destination_history.view": "deny", "destination.code_update": "deny" },
+    }));
+    renderScreen("detail");
+    expect(await screen.findByText("History")).toBeTruthy();
+    expect(screen.getByText("Edit destination code")).toBeTruthy();
+  });
 });
 
 function detailFetch(
@@ -237,10 +248,14 @@ function detailFetch(
     pools?: Promise<Response>;
     history?: Promise<Response>;
     permissions?: Record<string, string>;
+    role?: string;
   },
 ): Promise<Response> {
   if (url.includes("/auth/session")) {
-    return json({ permissions: options.permissions ?? adminPermissions });
+    return json({
+      user: options.role ? { role: options.role } : undefined,
+      permissions: options.permissions ?? adminPermissions,
+    });
   }
   if (url.includes("inactivation-preview")) {
     return options.preview ?? json({ monthlyPoolCount: 0 });

@@ -1,6 +1,6 @@
 # Permission Matrix
 
-**Status:** Authoritative source of truth for ACT permissions from Phase 1 onward, confirmed 1 December 2026. Destination cells were amended on 3 December 2026. Carrier cells were added on 3 December 2026 for Carrier Master V1. Vessel cells were added on 3 December 2026 for Vessel Master V1. Voyage cells were added on 3 December 2026 for Voyage Master V1. Customer, Shipper, Consignee, and Contact cells were added on 4 December 2026 when Phase 2 implementation of those selected directions was authorized. On 6 December 2026 the customer UAT decisions recorded Freight Booking cancellation inside Booking แก้ไข, Booking history inside Booking ดู, DOC Task manage for Admin and CS, and the inactive-Voyage limit on Cut-off. No permission key was added. The decision record is `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. On 10 December 2026 the Project Owner approved `tracking_event.create` at manage for Super Admin, Admin, CS, and DOC. Unrelated cells are unchanged.\
+**Status:** Authoritative source of truth for ACT permissions from Phase 1 onward, confirmed 1 December 2026. Destination cells were amended on 3 December 2026. Carrier cells were added on 3 December 2026 for Carrier Master V1. Vessel cells were added on 3 December 2026 for Vessel Master V1. Voyage cells were added on 3 December 2026 for Voyage Master V1. Customer, Shipper, Consignee, and Contact cells were added on 4 December 2026 when Phase 2 implementation of those selected directions was authorized. On 6 December 2026 the customer UAT decisions recorded Freight Booking cancellation inside Booking แก้ไข, Booking history inside Booking ดู, DOC Task manage for Admin and CS, and the inactive-Voyage limit on Cut-off. No permission key was added. The decision record is `docs/requirements/customer-uat-business-decisions-2026-12-06.md`. On 10 December 2026 the Project Owner approved `tracking_event.create` at manage for Super Admin, Admin, CS, and DOC. On 10 December 2026 the Super Admin Override was confirmed as the authorization mechanism. It takes precedence over every grant and denial, including an explicit `deny`. `destination_history.export` is allowed for Super Admin through that override. ADMIN, CS, and DOC remain denied. No grant row is added. Unrelated cells are unchanged.\
 **Sources:** this file, with `docs/requirements/requirements-and-architecture.md` as the companion specification  
 **CRM references named by the product owner:** CRM-229, CRM-209, CRM-231, CRM-302  
 **Those four CRM documents are not in this repository.** The Booking and Spare Space rows record the conclusion stated from them: Admin manages both the same way CS does, and no extra Admin restriction is added.
@@ -8,7 +8,7 @@
 ## Binding rules
 
 1. Do not ask again about a requirement that is already confirmed. Admin manages Booking and Spare Space the same way CS does.
-2. Super Admin inherits every confirmed permission of Admin, CS, and DOC, and also has System Settings, Security, and Database.
+2. SUPER_ADMIN is authorized by a Super Admin Override at the authorization layer. The override takes precedence over every permission grant and denial, including an explicit `allow`, `view`, `manage`, or `deny` row. SUPER_ADMIN does not inherit permissions from ADMIN, CS, or DOC and does not need an individual grant row. The override covers permissions that exist now and permissions added later. SUPER_ADMIN must be an active authenticated user. Authentication, business validation, data integrity, mandatory reasons, approval requirements, and audit logging still apply. Phase A–C is implemented in the working tree and is pending commit. It is not merged, pushed, deployed, or production-verified. `permits()` applies the override at check time. Stored grants, including the SUPER_ADMIN `deny` on `destination_history.export`, are unchanged. Phase D tracking routes and notification recipients are not implemented. System Settings, Security, and Database remain Super Admin authorities under that override.
 3. DOC is read-only for Booking, Spare Space, Destination, Carrier, Vessel, Voyage, Customer, Shipper, Consignee, and Contacts, and can still manage Cut-off. Manual Tracking Event creation is the separate `tracking_event.create` cell.
 4. **ยังไม่ระบุ** is not a denial and not a grant. Do not infer either one.
 5. Do not build Authorization Middleware from a permission that has no confirmed source.
@@ -30,7 +30,7 @@ Business rules that apply to every role:
 
 - Customer, Shipper, Consignee, and Destination are not deleted. Use Active/Inactive.
 - Booking is not deleted. Use Cancelled.
-- Destination history cannot be exported.
+- Destination history export uses the existing key `destination_history.export`. ADMIN, CS, and DOC remain ไม่มี. SUPER_ADMIN may export through the Super Admin Override. That authority takes precedence over the stored SUPER_ADMIN `deny` row. This rule does not add a permission key and does not insert a grant row. Destination history remains permanent.
 - Destination history is permanent. This amends the five-year retention sentence in requirements §6.6 for Destination history only.
 - `destination.create_update` does not grant Destination Code editing or Destination history. Those are separate cells.
 - `carrier.create_update` does not grant Carrier history. Carrier Code cannot be edited after creation, so there is no Carrier code-edit cell.
@@ -84,7 +84,7 @@ Business rules that apply to every role:
 | Destination แก้ไขรหัส | จัดการ | จัดการ | ไม่มี | ไม่มี | Destination Master, 3 December 2026; ไม่ตามมาจากสิทธิ์แก้ไขทั่วไป |
 | Destination Import/Export | จัดการ | จัดการ | ไม่มี | ไม่มี | สเปก 6.6 เฉพาะ Admin และ Super Admin; Import เป็น Create Only |
 | ประวัติ Destination ดู | ดู | ดู | ไม่มี | ไม่มี | Destination Master, 3 December 2026 |
-| ประวัติ Destination Export | ไม่มี | ไม่มี | ไม่มี | ไม่มี | สเปก 6.6 |
+| ประวัติ Destination Export | จัดการ | ไม่มี | ไม่มี | ไม่มี | Confirmed 10 December 2026. Key `destination_history.export`. SUPER_ADMIN is allowed by the Super Admin Override, which takes precedence over the stored `deny`. ADMIN, CS, and DOC stay denied. No grant row is added. |
 | Carrier ดู | ดู | ดู | ดู | ดู | Carrier Master, 3 December 2026 |
 | Carrier เพิ่มและแก้ไข | จัดการ | จัดการ | จัดการ | ไม่มี | Carrier Master, 3 December 2026; ไม่มีการลบ และไม่มีการแก้รหัสหลังสร้าง |
 | ประวัติ Carrier ดู | ดู | ดู | ไม่มี | ไม่มี | Carrier Master, 3 December 2026 |
@@ -99,7 +99,7 @@ Business rules that apply to every role:
 | สร้าง Manual Tracking Event | จัดการ | จัดการ | จัดการ | จัดการ | Project Owner, 10 December 2026. Key `tracking_event.create`. OD-AUTH-4. ไม่ให้สิทธิ์ Booking แก้ไข, Current Tracking Data, Proposal Approval, หรือ Tracking Documents. ใช้กับ `POST /api/v1/tracking-events` |
 | ตั้งค่า Notification และผู้รับ | จัดการ | จัดการ | ยังไม่ระบุ | ยังไม่ระบุ | สเปก 6.11 |
 
-Super Admin รวมทุกอย่างที่ Admin, CS และ DOC ทำได้ และเพิ่ม System Settings, Security และ Database
+SUPER_ADMIN receives authority through the Super Admin Override. That role does not inherit permissions from ADMIN, CS, or DOC. System Settings, Security, and Database remain Super Admin authorities. Phase A–C is implemented in the working tree and is pending commit. Stored grants are unchanged. Phase D is not implemented.
 
 Admin จัดการ Booking และ Spare Space ได้เช่นเดียวกับ CS ไม่ได้ถูกจำกัดไว้ที่ Users, Master Data และ Operations เท่านั้น
 

@@ -11,6 +11,7 @@ import { DemoSummary } from "@/features/demo/demo-views";
 import { publicApiBaseUrl } from "@/config/public-env";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 
 type ParentType = "customer" | "shipper" | "consignee";
 type Contact = {
@@ -35,10 +36,12 @@ export function ContactsScreen({ mode, contactId }: { mode: "list" | "create" | 
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ permissions: Record<string, "manage" | "view" | "deny"> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { role?: string }; permissions: Record<string, "manage" | "view" | "deny"> }>("/api/v1/auth/session", token),
   });
-  const canUpdate = session.data?.permissions["contact.create_update"] === "manage";
-  const canHistory = session.data?.permissions["contact_history.view"] === "view";
+  const role = session.data?.user?.role;
+  const permissions = session.data?.permissions ?? {};
+  const canUpdate = permits(role, permissions, "contact.create_update", "manage");
+  const canHistory = permits(role, permissions, "contact_history.view", "view");
   return (
     <main className="page-frame">
       <div className="page-heading">

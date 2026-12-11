@@ -102,6 +102,29 @@ describe("PermissionGuard", () => {
     );
     expect(result).toBe(true);
   });
+
+  it("allows SUPER_ADMIN when the stored effect is deny or missing", () => {
+    @RequirePermission("security.manage")
+    class Host {
+      handler(): void {}
+    }
+    const superAdmin = {
+      user: { id: "user-1", email: "user@act.local", role: "SUPER_ADMIN", status: "active" as const },
+      permissions: { "security.manage": "deny" as const },
+    };
+    expect(guard.canActivate(context(Host.prototype.handler, Host, superAdmin))).toBe(true);
+    expect(guard.canActivate(context(Host.prototype.handler, Host, { ...superAdmin, permissions: {} }))).toBe(true);
+  });
+
+  it("still rejects ADMIN when the stored effect is deny", () => {
+    @RequirePermission("security.manage")
+    class Host {
+      handler(): void {}
+    }
+    expect(() =>
+      guard.canActivate(context(Host.prototype.handler, Host, caller({ "security.manage": "deny" }))),
+    ).toThrow(expect.objectContaining({ response: FORBIDDEN }));
+  });
 });
 
 function caller(permissions: AuthenticatedCaller["permissions"]): AuthenticatedCaller {

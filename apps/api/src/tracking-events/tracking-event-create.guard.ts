@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/access-token.guard";
-import { allows, type EffectivePermission } from "../permissions/effective-permission";
+import { permits, type EffectivePermission } from "../permissions/effective-permission";
 
 const TRACKING_EVENT_CREATE = "tracking_event.create";
 
@@ -12,7 +12,7 @@ export class TrackingEventCreateGuard implements CanActivate {
       throw new UnauthorizedException({ statusCode: 401, message: "Unauthorized" });
     }
     const effect: EffectivePermission = request.auth.permissions[TRACKING_EVENT_CREATE] ?? "missing";
-    if (!allows(effect, "manage")) {
+    if (!permits(request.auth.user.role, effect, "manage")) {
       throw new ForbiddenException({ statusCode: 403, message: "Forbidden" });
     }
     return true;

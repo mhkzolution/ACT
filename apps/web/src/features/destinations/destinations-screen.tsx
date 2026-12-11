@@ -12,6 +12,7 @@ import { publicApiBaseUrl } from "@/config/public-env";
 import { DemoSummary } from "@/features/demo/demo-views";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 
 type PermissionEffect = "manage" | "view" | "deny";
 
@@ -80,14 +81,13 @@ export function DestinationsScreen({ mode, destinationId }: ScreenProps) {
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { role?: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
   });
   const permissions = session.data?.permissions ?? {};
-  const canUpdate = permissions["destination.create_update"] === "manage";
-  const canEditCode = permissions["destination.code_update"] === "manage";
-  const canViewHistory =
-    permissions["destination_history.view"] === "view" ||
-    permissions["destination_history.view"] === "manage";
+  const role = session.data?.user?.role;
+  const canUpdate = permits(role, permissions, "destination.create_update", "manage");
+  const canEditCode = permits(role, permissions, "destination.code_update", "manage");
+  const canViewHistory = permits(role, permissions, "destination_history.view", "view");
 
   if (!token) {
     return (

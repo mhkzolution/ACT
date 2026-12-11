@@ -1,5 +1,5 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
-import { allows } from "../permissions/effective-permission";
+import { permits } from "../permissions/effective-permission";
 import type { AuthenticatedRequest } from "../auth/access-token.guard";
 
 @Injectable()
@@ -10,7 +10,7 @@ export class UsersManageGuard implements CanActivate {
       throw new UnauthorizedException({ statusCode: 401, message: "Unauthorized" });
     }
     const effect = request.auth.permissions["users.manage"] ?? "missing";
-    if (!allows(effect, "manage")) {
+    if (!permits(request.auth.user.role, effect, "manage")) {
       throw new ForbiddenException({ statusCode: 403, message: "Forbidden" });
     }
     return true;

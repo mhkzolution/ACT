@@ -13,6 +13,7 @@ import { DemoBookingCutoffs, DemoSummary } from "@/features/demo/demo-views";
 import { isDemoDatasetEnabled } from "@/features/demo/demo-mode";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 
 type PermissionEffect = "manage" | "view" | "deny";
 type BookingStatus = "draft" | "cancelled";
@@ -76,11 +77,12 @@ export function FreightBookingsScreen({ mode, bookingId }: { mode: ScreenMode; b
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ user: { id: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { id: string; role?: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
   });
   const permissions = session.data?.permissions ?? {};
-  const canUpdate = permissions["booking.update"] === "manage";
-  const canManageTasks = permissions["doc_task.manage"] === "manage";
+  const role = session.data?.user?.role;
+  const canUpdate = permits(role, permissions, "booking.update", "manage");
+  const canManageTasks = permits(role, permissions, "doc_task.manage", "manage");
 
   if (!token) {
     return (

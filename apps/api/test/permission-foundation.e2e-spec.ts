@@ -5,6 +5,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import {
   allows,
   effectivePermission,
+  permits,
   type RolePermissionRow,
 } from "../src/permissions/effective-permission";
 import { deleteUserByEmail, ownerDb } from "./test-owner";
@@ -180,7 +181,13 @@ describe("permission foundation", () => {
     const rows = await loadRows();
     for (const roleCode of ["SUPER_ADMIN", "ADMIN", "CS", "DOC"]) {
       expect(effectivePermission(rows, roleCode, "destination_history.export")).toBe("deny");
+      expect(allows("deny", "view")).toBe(false);
     }
+    expect(permits("SUPER_ADMIN", "deny", "view")).toBe(true);
+    expect(permits("SUPER_ADMIN", "deny", "manage")).toBe(true);
+    expect(permits("ADMIN", "deny", "view")).toBe(false);
+    expect(permits("CS", "deny", "view")).toBe(false);
+    expect(permits("DOC", "deny", "manage")).toBe(false);
   });
 
   it("grants tracking_event.create manage to all four roles", async () => {
@@ -210,6 +217,8 @@ describe("permission foundation", () => {
   it("denies DOC booking and spare space updates and allows Super Admin", async () => {
     const rows = await loadRows();
     expect(effectivePermission(rows, "DOC", "booking.update")).toBe("deny");
+    expect(permits("DOC", "deny", "manage")).toBe(false);
+    expect(permits("SUPER_ADMIN", "deny", "manage")).toBe(true);
     expect(effectivePermission(rows, "DOC", "spare_space.update")).toBe("deny");
     expect(allows(effectivePermission(rows, "DOC", "booking.view"), "view")).toBe(true);
     expect(effectivePermission(rows, "SUPER_ADMIN", "booking.update")).toBe("manage");
@@ -244,6 +253,9 @@ describe("permission foundation", () => {
     expect(effectivePermission(rows, "ADMIN", "destination.code_update")).toBe("manage");
     expect(effectivePermission(rows, "CS", "destination.code_update")).toBe("deny");
     expect(effectivePermission(rows, "DOC", "destination.code_update")).toBe("deny");
+    expect(permits("CS", "deny", "manage")).toBe(false);
+    expect(permits("DOC", "deny", "manage")).toBe(false);
+    expect(permits("SUPER_ADMIN", "deny", "manage")).toBe(true);
     expect(effectivePermission(rows, "ADMIN", "destination_history.view")).toBe("view");
     expect(effectivePermission(rows, "CS", "destination_history.view")).toBe("deny");
     expect(effectivePermission(rows, "DOC", "destination_history.view")).toBe("deny");
@@ -295,7 +307,7 @@ describe("permission foundation", () => {
     expect(rows.some((row) => row.permissionKey === "voyage.vessel_change")).toBe(false);
   });
 
-  it("inherits a grant only when Super Admin has no direct cell", async () => {
+  it("does not inherit a grant when Super Admin has no direct cell", async () => {
     const permission = await (await ownerDb()).permission.create({
       data: {
         key: "future.review",
@@ -313,11 +325,14 @@ describe("permission foundation", () => {
     });
     try {
       const rows = await loadRows();
-      expect(effectivePermission(rows, "SUPER_ADMIN", "future.review")).toBe("manage");
+      expect(effectivePermission(rows, "SUPER_ADMIN", "future.review")).toBe("missing");
       expect(effectivePermission(rows, "ADMIN", "future.review")).toBe("missing");
       expect(allows(effectivePermission(rows, "SUPER_ADMIN", "future.review"), "view")).toBe(
-        true,
+        false,
       );
+      expect(permits("SUPER_ADMIN", "missing", "view")).toBe(true);
+      expect(permits("SUPER_ADMIN", "missing", "manage")).toBe(true);
+      expect(permits("ADMIN", "missing", "view")).toBe(false);
     } finally {
       await (await ownerDb()).rolePermission.deleteMany({ where: { permissionId: permission.id } });
       await (await ownerDb()).permission.delete({ where: { id: permission.id } });
@@ -343,9 +358,13 @@ describe("permission foundation", () => {
     try {
       const rows = await loadRows();
       expect(effectivePermission(rows, "SUPER_ADMIN", "future.locked")).toBe("deny");
+      expect(effectivePermission(rows, "CS", "future.locked")).toBe("manage");
       expect(allows(effectivePermission(rows, "SUPER_ADMIN", "future.locked"), "view")).toBe(
         false,
       );
+      expect(permits("SUPER_ADMIN", "deny", "view")).toBe(true);
+      expect(permits("SUPER_ADMIN", "deny", "manage")).toBe(true);
+      expect(permits("CS", "manage", "manage")).toBe(true);
     } finally {
       await (await ownerDb()).rolePermission.deleteMany({ where: { permissionId: permission.id } });
       await (await ownerDb()).permission.delete({ where: { id: permission.id } });
@@ -372,6 +391,8 @@ describe("permission foundation", () => {
       const rows = await loadRows();
       expect(effectivePermission(rows, "SUPER_ADMIN", "future.restricted")).toBe("missing");
       expect(effectivePermission(rows, "DOC", "future.restricted")).toBe("deny");
+      expect(permits("SUPER_ADMIN", "missing", "manage")).toBe(true);
+      expect(permits("DOC", "deny", "view")).toBe(false);
     } finally {
       await (await ownerDb()).rolePermission.deleteMany({ where: { permissionId: permission.id } });
       await (await ownerDb()).permission.delete({ where: { id: permission.id } });

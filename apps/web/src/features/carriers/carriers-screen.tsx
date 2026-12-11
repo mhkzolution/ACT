@@ -12,6 +12,7 @@ import { publicApiBaseUrl } from "@/config/public-env";
 import { DemoSummary } from "@/features/demo/demo-views";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 
 type PermissionEffect = "manage" | "view" | "deny";
 
@@ -73,12 +74,12 @@ export function CarriersScreen({ mode, carrierId }: ScreenProps) {
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { role?: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
   });
   const permissions = session.data?.permissions ?? {};
-  const canUpdate = permissions["carrier.create_update"] === "manage";
-  const canViewHistory =
-    permissions["carrier_history.view"] === "view" || permissions["carrier_history.view"] === "manage";
+  const role = session.data?.user?.role;
+  const canUpdate = permits(role, permissions, "carrier.create_update", "manage");
+  const canViewHistory = permits(role, permissions, "carrier_history.view", "view");
 
   if (!token) {
     return (

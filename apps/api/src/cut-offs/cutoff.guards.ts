@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../auth/access-token.guard";
-import { allows, ROLE_CODES, type EffectivePermission } from "../permissions/effective-permission";
+import { permits, ROLE_CODES, type EffectivePermission } from "../permissions/effective-permission";
 
 const READ_ROLES = new Set<string>(ROLE_CODES);
 
@@ -13,7 +13,7 @@ function writeGuard(key: string) {
         throw new UnauthorizedException({ statusCode: 401, message: "Unauthorized" });
       }
       const effect: EffectivePermission = request.auth.permissions[key] ?? "missing";
-      if (!allows(effect, "manage")) {
+      if (!permits(request.auth.user.role, effect, "manage")) {
         throw new ForbiddenException({ statusCode: 403, message: "Forbidden" });
       }
       return true;

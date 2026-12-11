@@ -13,6 +13,7 @@ import { DemoActualBookingList } from "@/features/demo/demo-views";
 import { isDemoDatasetEnabled } from "@/features/demo/demo-mode";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 import { StatusMark } from "@/features/spare-space/spare-space-widgets";
 
 type PermissionEffect = "manage" | "view" | "deny";
@@ -61,11 +62,13 @@ export function ActualBookingsScreen({ mode, bookingId }: ScreenProps) {
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { role?: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
   });
-  const canBook = session.data?.permissions["booking.update"] === "manage";
-  const canLink = session.data?.permissions["spare_space.update"] === "manage";
-  const canView = session.data?.permissions["spare_space.view"] === "view" || session.data?.permissions["spare_space.view"] === "manage";
+  const role = session.data?.user?.role;
+  const permissions = session.data?.permissions ?? {};
+  const canBook = permits(role, permissions, "booking.update", "manage");
+  const canLink = permits(role, permissions, "spare_space.update", "manage");
+  const canView = permits(role, permissions, "spare_space.view", "view");
 
   if (!token) {
     return (

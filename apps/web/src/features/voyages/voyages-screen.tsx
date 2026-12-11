@@ -12,6 +12,7 @@ import { BackLink, PrimaryLink, ResetButton } from "@/components/ui/record-summa
 import { publicApiBaseUrl } from "@/config/public-env";
 import { takeDemoGet } from "@/features/demo/read-demo-get";
 import { readSession } from "@/features/auth/session-memory";
+import { permits } from "@/features/shell/navigation";
 import { CutoffPanel } from "@/features/cut-offs/cutoff-panel";
 import { DemoCutoffBoard, DemoSummary } from "@/features/demo/demo-views";
 
@@ -92,16 +93,16 @@ export function VoyagesScreen({ mode, voyageId }: ScreenProps) {
     queryKey: ["session", token],
     enabled: Boolean(token),
     retry: false,
-    queryFn: () => api<{ permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
+    queryFn: () => api<{ user?: { role?: string }; permissions: Record<string, PermissionEffect> }>("/api/v1/auth/session", token),
   });
   const permissions = session.data?.permissions ?? {};
-  const canUpdate = permissions["voyage.create_update"] === "manage";
-  const canReplace = canUpdate && permissions["spare_space.update"] === "manage";
-  const canViewHistory =
-    permissions["voyage_history.view"] === "view" || permissions["voyage_history.view"] === "manage";
-  const canCreateCutoff = permissions["cutoff.create"] === "manage";
-  const canUpdateCutoff = permissions["cutoff.update"] === "manage";
-  const canDeleteCutoff = permissions["cutoff.delete"] === "manage";
+  const role = session.data?.user?.role;
+  const canUpdate = permits(role, permissions, "voyage.create_update", "manage");
+  const canReplace = canUpdate && permits(role, permissions, "spare_space.update", "manage");
+  const canViewHistory = permits(role, permissions, "voyage_history.view", "view");
+  const canCreateCutoff = permits(role, permissions, "cutoff.create", "manage");
+  const canUpdateCutoff = permits(role, permissions, "cutoff.update", "manage");
+  const canDeleteCutoff = permits(role, permissions, "cutoff.delete", "manage");
 
   if (!token) {
     return (

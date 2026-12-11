@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { z } from "zod";
 import { AccessTokenGuard, type AuthenticatedRequest } from "../auth/access-token.guard";
+import { permits } from "../permissions/effective-permission";
 import {
   ConsigneeCodeGuard,
   ConsigneeHistoryGuard,
@@ -356,7 +357,8 @@ export class ConsigneesController {
 }
 
 function canCode(request: AuthenticatedRequest, kind: PartyKind): boolean {
-  return request.auth?.permissions[`${kind}.code_update`] === "manage";
+  const effect = request.auth?.permissions[`${kind}.code_update`] ?? "missing";
+  return permits(request.auth?.user.role, effect, "manage");
 }
 
 function parseList(query: Record<string, string | undefined>) {

@@ -75,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  const groups = signedIn ? navigationFor(session.data?.permissions ?? {}) : [];
+  const groups = signedIn ? navigationFor(session.data?.permissions ?? {}, session.data?.user.role) : [];
   const crumbs = breadcrumbs(pathname);
 
   async function signOut(): Promise<void> {
